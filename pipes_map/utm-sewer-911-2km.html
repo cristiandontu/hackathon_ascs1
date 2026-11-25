@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rețea de canalizare (ilustrativă) — 2 km în jurul Str. Studenților 9/11, Chișinău</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+  #map { height: 100%; }
+  .panel {
+    position: absolute; top: 12px; right: 12px; z-index: 1000;
+    background: #fff; padding: 10px 12px; border-radius: 8px; width: 292px;
+    box-shadow: 0 2px 12px rgba(0,0,0,.28); font-size: 12.5px;
+  }
+  .panel h3 { margin: 0 0 2px; font-size: 14px; }
+  .sub { color: #666; font-size: 11px; margin-bottom: 8px; }
+  .grp { border-top: 1px solid #eee; padding-top: 6px; margin-top: 6px; }
+  .grp-title { font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #444; margin-bottom: 3px; }
+  .panel label { display: flex; gap: 6px; align-items: center; margin: 3px 0; cursor: pointer; }
+  .panel label span.c { color: #777; margin-left: auto; font-variant-numeric: tabular-nums; }
+  .sw { display: inline-block; width: 24px; height: 4px; border-radius: 2px; flex: 0 0 24px; }
+  .sw.dash { background: repeating-linear-gradient(90deg,#8a8a8a 0 3px,transparent 3px 5px); height: 2px; }
+  .warn { background: #fff4e5; border-left: 3px solid #e08b1f; padding: 6px 8px; font-size: 10.5px; margin-top: 8px; line-height: 1.35; }
+  .stat { color: #555; font-size: 10.5px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="panel">
+  <h3>Canalizare — Str. Studenților 9/11</h3>
+  <div class="sub">rază 2 km · Tekwill, sectorul Rîșcani</div>
+
+  <div class="grp">
+    <div class="grp-title">Canalizare menajeră</div>
+    <label><input type="checkbox" data-g="main" checked /><span class="sw" style="background:#5a3512"></span>colector principal<span class="c" id="c-main"></span></label>
+    <label><input type="checkbox" data-g="lateral" checked /><span class="sw" style="background:#c46a1a"></span>ramificație<span class="c" id="c-lateral"></span></label>
+    <label><input type="checkbox" data-g="branch" checked /><span class="sw" style="background:#e3a86a"></span>conductă de stradă<span class="c" id="c-branch"></span></label>
+  </div>
+
+  <div class="grp">
+    <div class="grp-title">Canalizare pluvială</div>
+    <label><input type="checkbox" data-g="storm_main" checked /><span class="sw" style="background:#1f6fb2"></span>colector pluvial<span class="c" id="c-storm_main"></span></label>
+    <label><input type="checkbox" data-g="storm_lateral" checked /><span class="sw" style="background:#6aa6d8"></span>ramificație pluvială<span class="c" id="c-storm_lateral"></span></label>
+  </div>
+
+  <div class="grp">
+    <div class="grp-title">Branșamente</div>
+    <label><input type="checkbox" data-g="connection" checked /><span class="sw dash"></span>branșament menajer<span class="c" id="c-connection"></span></label>
+    <label><input type="checkbox" data-g="storm_connection" checked /><span class="sw dash" style="background:repeating-linear-gradient(90deg,#7aa6c9 0 3px,transparent 3px 5px)"></span>branșament pluvial<span class="c" id="c-storm_connection"></span></label>
+    <label><input type="checkbox" data-g="aux_connection" checked /><span class="sw dash" style="background:repeating-linear-gradient(90deg,#b0b0b0 0 3px,transparent 3px 5px)"></span>branșament auxiliar<span class="c" id="c-aux_connection"></span></label>
+  </div>
+
+  <div class="grp">
+    <div class="grp-title">Fundal</div>
+    <label><input type="checkbox" id="orto" checked />Ortofoto 2011</label>
+    <label><input type="checkbox" id="plan" />Plan topografic 1:2000</label>
+    <label><input type="checkbox" id="circle" checked />Cercul de 2 km</label>
+  </div>
+
+  <div class="stat" id="stat">se încarcă…</div>
+  <div class="warn"><b>Date sintetice.</b> Traseele urmează străzile și clădirile reale, dar nu provin din evidența Apă-Canal. Nu folosiți pentru săpături sau proiectare.</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const CENTER = [47.0635, 28.8675]; // Str. Studenților 9/11 (Tekwill)
+const map = L.map('map', {
+  center: CENTER, zoom: 14, preferCanvas: true,
+  renderer: L.canvas({ padding: 0.4 })
+});
+
+// ---------- base layers ----------
+const orto = L.tileLayer.wms('https://geodata.gov.md/geoserver/wms', {
+  layers: 'orthophoto:chisinau_2011', format: 'image/png', version: '1.1.1',
+  transparent: false, attribution: 'Ortofoto 2011 — AGCC / geodata.gov.md'
+}).addTo(map);
+
+const plan = L.tileLayer.wms('https://geodata.gov.md/geoserver/wms', {
+  layers: 'maps:Chisinau_2k', format: 'image/png', version: '1.1.1',
+  transparent: true, opacity: 0.9, attribution: 'AGCC / geodata.gov.md'
+});
+
+document.getElementById('orto').addEventListener('change', e => {
+  e.target.checked ? orto.addTo(map) : map.removeLayer(orto);
+});
+document.getElementById('plan').addEventListener('change', e => {
+  e.target.checked ? plan.addTo(map) : map.removeLayer(plan);
+});
+
+const circle = L.circle(CENTER, {
+  radius: 2000, color: '#0b5cab', weight: 1.5, dashArray: '8 6', fill: false
+}).addTo(map);
+document.getElementById('circle').addEventListener('change', e => {
+  e.target.checked ? circle.addTo(map) : map.removeLayer(circle);
+});
+map.fitBounds(circle.getBounds(), { padding: [16, 16] });
+
+L.marker(CENTER).addTo(map).bindPopup('<b>Str. Studenților 9/11</b><br>Tekwill — centrul cercului de 2 km');
+
+// ---------- styles ----------
+const STYLE = {
+  main:          { color: '#5a3512', weight: 5,   opacity: 0.95 },
+  lateral:       { color: '#c46a1a', weight: 2.6, opacity: 0.9  },
+  branch:        { color: '#e3a86a', weight: 1.1, opacity: 0.75 },
+  storm_main:    { color: '#1f6fb2', weight: 3,   opacity: 0.85 },
+  storm_lateral: { color: '#6aa6d8', weight: 1.6, opacity: 0.8  },
+  connection:    { color: '#8a8a8a', weight: 0.7, opacity: 0.65, dashArray: '2 3' },
+  storm_connection: { color: '#7aa6c9', weight: 0.7, opacity: 0.6, dashArray: '2 3' },
+  aux_connection:   { color: '#b0b0b0', weight: 0.6, opacity: 0.5, dashArray: '1 3' }
+};
+const styleFor = f => STYLE[f.properties.role] || { color: '#999', weight: 1 };
+
+const popupHtml = p => {
+  const extra = p.addr ? `<br>${p.addr}` : p.street ? `<br><i>${p.street}</i>` : '';
+  return `<b>${p.id}</b><br>${p.role} · Ø${p.diameter_mm} mm · ${p.material}` +
+    `<br>adâncime ~${p.depth_m} m · pantă ${p.slope_pct}%` +
+    `<br>lungime ${p.length_m} m${extra}` +
+    `<br><small style="color:#a35">${p.data_quality}</small>`;
+};
+
+// ---------- data ----------
+const groups = {};
+const counts = {};
+let totalM = 0;
+
+fetch('utm-sewer-911-2km.geojson')
+  .then(r => r.json())
+  .then(fc => {
+    const byRole = {};
+    for (const f of fc.features) {
+      const r = f.properties.role;
+      (byRole[r] = byRole[r] || []).push(f);
+      totalM += f.properties.length_m;
+      counts[r] = (counts[r] || 0) + 1;
+    }
+
+    for (const [role, feats] of Object.entries(byRole)) {
+      const heavy = role !== 'branch';
+      groups[role] = L.geoJSON({ type: 'FeatureCollection', features: feats }, {
+        style: styleFor,
+        onEachFeature: heavy
+          ? (f, layer) => layer.bindPopup(popupHtml(f.properties))
+          : undefined
+      }).addTo(map);
+    }
+
+    for (const [role, n] of Object.entries(counts)) {
+      const el = document.getElementById('c-' + role);
+      if (el) el.textContent = n.toLocaleString('ro-RO');
+    }
+    document.getElementById('stat').textContent =
+      `${fc.features.length.toLocaleString('ro-RO')} tronsoane · ${(totalM / 1000).toFixed(1)} km de conductă`;
+
+    document.querySelectorAll('input[data-g]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const g = groups[cb.dataset.g];
+        if (!g) return;
+        cb.checked ? g.addTo(map) : map.removeLayer(g);
+      });
+    });
+  })
+  .catch(e => {
+    document.getElementById('stat').textContent = 'eroare la încărcarea GeoJSON: ' + e.message;
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,925 @@
+{
+ "type": "FeatureCollection",
+ "name": "utm-sewer-200m",
+ "metadata": {
+  "description": "Illustrative sewer network within 200 m of UTM campus, Chișinău. Synthetic: not derived from utility records.",
+  "center": [
+   28.8559,
+   47.0465
+  ],
+  "radius_m": 200,
+  "generated": "2026-11-25",
+  "license": "Geometry (c) OpenStreetMap contributors, ODbL 1.0",
+  "warning": "Do not use for digging, design or any engineering purpose."
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-M-001",
+    "utility": "sewer",
+    "role": "main",
+    "diameter_mm": 300,
+    "material": "concrete",
+    "depth_m": 2.6,
+    "slope_pct": 0.6,
+    "length_m": 353.2,
+    "street": "Strada Florilor",
+    "highway": "secondary",
+    "osm_way": "549187164",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.854532,
+      47.045212
+     ],
+     [
+      28.854669,
+      47.045544
+     ],
+     [
+      28.854697,
+      47.045615
+     ],
+     [
+      28.854816,
+      47.04597
+     ],
+     [
+      28.855067,
+      47.04665
+     ],
+     [
+      28.855409,
+      47.047577
+     ],
+     [
+      28.855623,
+      47.048131
+     ],
+     [
+      28.855681,
+      47.04829
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-M-002",
+    "utility": "sewer",
+    "role": "main",
+    "diameter_mm": 300,
+    "material": "concrete",
+    "depth_m": 2.6,
+    "slope_pct": 0.6,
+    "length_m": 239.5,
+    "street": "",
+    "highway": "service",
+    "osm_way": "53534501",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.857322,
+      47.045031
+     ],
+     [
+      28.857461,
+      47.045363
+     ],
+     [
+      28.857343,
+      47.045777
+     ],
+     [
+      28.857209,
+      47.046152
+     ],
+     [
+      28.857006,
+      47.046548
+     ],
+     [
+      28.857225,
+      47.04711
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-M-003",
+    "utility": "sewer",
+    "role": "main",
+    "diameter_mm": 300,
+    "material": "concrete",
+    "depth_m": 2.6,
+    "slope_pct": 0.6,
+    "length_m": 219.1,
+    "street": "",
+    "highway": "service",
+    "osm_way": "53540741",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.854697,
+      47.045615
+     ],
+     [
+      28.854845,
+      47.045597
+     ],
+     [
+      28.855963,
+      47.045463
+     ],
+     [
+      28.856165,
+      47.045494
+     ],
+     [
+      28.856497,
+      47.04544
+     ],
+     [
+      28.856619,
+      47.04542
+     ],
+     [
+      28.856687,
+      47.04537
+     ],
+     [
+      28.856927,
+      47.045329
+     ],
+     [
+      28.857003,
+      47.045396
+     ],
+     [
+      28.857461,
+      47.045363
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-L-004",
+    "utility": "sewer",
+    "role": "lateral",
+    "diameter_mm": 200,
+    "material": "PVC",
+    "depth_m": 1.8,
+    "slope_pct": 0.9,
+    "length_m": 213.5,
+    "street": "",
+    "highway": "service",
+    "osm_way": "49439700",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.85805,
+      47.047532
+     ],
+     [
+      28.858063,
+      47.047497
+     ],
+     [
+      28.857446,
+      47.047366
+     ],
+     [
+      28.857419,
+      47.047358
+     ],
+     [
+      28.857367,
+      47.047342
+     ],
+     [
+      28.857306,
+      47.047297
+     ],
+     [
+      28.856816,
+      47.047366
+     ],
+     [
+      28.856503,
+      47.047396
+     ],
+     [
+      28.855943,
+      47.047488
+     ],
+     [
+      28.855559,
+      47.047552
+     ],
+     [
+      28.855409,
+      47.047577
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-L-005",
+    "utility": "sewer",
+    "role": "lateral",
+    "diameter_mm": 200,
+    "material": "PVC",
+    "depth_m": 1.8,
+    "slope_pct": 0.9,
+    "length_m": 148.2,
+    "street": "",
+    "highway": "service",
+    "osm_way": "53226929",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.857738,
+      47.046046
+     ],
+     [
+      28.857541,
+      47.046209
+     ],
+     [
+      28.85735,
+      47.046761
+     ],
+     [
+      28.857275,
+      47.046929
+     ],
+     [
+      28.857225,
+      47.04711
+     ],
+     [
+      28.857306,
+      47.047297
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-L-006",
+    "utility": "sewer",
+    "role": "lateral",
+    "diameter_mm": 200,
+    "material": "PVC",
+    "depth_m": 1.8,
+    "slope_pct": 0.9,
+    "length_m": 138.4,
+    "street": "",
+    "highway": "service",
+    "osm_way": "1049136256",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.854697,
+      47.045615
+     ],
+     [
+      28.854605,
+      47.045659
+     ],
+     [
+      28.854538,
+      47.045692
+     ],
+     [
+      28.854331,
+      47.045916
+     ],
+     [
+      28.854051,
+      47.046056
+     ],
+     [
+      28.853962,
+      47.04609
+     ],
+     [
+      28.853879,
+      47.046114
+     ],
+     [
+      28.853398,
+      47.046208
+     ],
+     [
+      28.853337,
+      47.046077
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-L-007",
+    "utility": "sewer",
+    "role": "lateral",
+    "diameter_mm": 200,
+    "material": "PVC",
+    "depth_m": 1.8,
+    "slope_pct": 0.9,
+    "length_m": 132.3,
+    "street": "",
+    "highway": "service",
+    "osm_way": "53541923",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.857006,
+      47.046548
+     ],
+     [
+      28.85687,
+      47.046108
+     ],
+     [
+      28.856745,
+      47.045977
+     ],
+     [
+      28.856669,
+      47.045808
+     ],
+     [
+      28.856561,
+      47.045493
+     ],
+     [
+      28.856619,
+      47.04542
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-L-008",
+    "utility": "sewer",
+    "role": "lateral",
+    "diameter_mm": 200,
+    "material": "PVC",
+    "depth_m": 1.8,
+    "slope_pct": 0.9,
+    "length_m": 105.2,
+    "street": "",
+    "highway": "service",
+    "osm_way": "1153088786",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.855632,
+      47.046566
+     ],
+     [
+      28.855943,
+      47.047488
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-L-009",
+    "utility": "sewer",
+    "role": "lateral",
+    "diameter_mm": 200,
+    "material": "PVC",
+    "depth_m": 1.8,
+    "slope_pct": 0.9,
+    "length_m": 100.4,
+    "street": "",
+    "highway": "service",
+    "osm_way": "53226930",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.857306,
+      47.047297
+     ],
+     [
+      28.857521,
+      47.047303
+     ],
+     [
+      28.857714,
+      47.046819
+     ],
+     [
+      28.85735,
+      47.046761
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-L-010",
+    "utility": "sewer",
+    "role": "lateral",
+    "diameter_mm": 200,
+    "material": "PVC",
+    "depth_m": 1.8,
+    "slope_pct": 0.9,
+    "length_m": 100.1,
+    "street": "",
+    "highway": "service",
+    "osm_way": "404661193",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.856165,
+      47.045494
+     ],
+     [
+      28.856163,
+      47.045352
+     ],
+     [
+      28.856091,
+      47.045096
+     ],
+     [
+      28.856101,
+      47.045023
+     ],
+     [
+      28.856114,
+      47.044971
+     ],
+     [
+      28.856134,
+      47.044937
+     ],
+     [
+      28.85616,
+      47.044911
+     ],
+     [
+      28.856295,
+      47.044889
+     ],
+     [
+      28.856377,
+      47.044875
+     ],
+     [
+      28.856329,
+      47.044727
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-L-011",
+    "utility": "sewer",
+    "role": "lateral",
+    "diameter_mm": 200,
+    "material": "PVC",
+    "depth_m": 1.8,
+    "slope_pct": 0.9,
+    "length_m": 99.9,
+    "street": "",
+    "highway": "service",
+    "osm_way": "53224882",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.858063,
+      47.047497
+     ],
+     [
+      28.858256,
+      47.046795
+     ],
+     [
+      28.858511,
+      47.046735
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-L-012",
+    "utility": "sewer",
+    "role": "lateral",
+    "diameter_mm": 200,
+    "material": "PVC",
+    "depth_m": 1.8,
+    "slope_pct": 0.9,
+    "length_m": 86.2,
+    "street": "",
+    "highway": "service",
+    "osm_way": "53749044",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.855714,
+      47.044706
+     ],
+     [
+      28.855781,
+      47.044914
+     ],
+     [
+      28.855963,
+      47.045463
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-L-013",
+    "utility": "sewer",
+    "role": "lateral",
+    "diameter_mm": 200,
+    "material": "PVC",
+    "depth_m": 1.8,
+    "slope_pct": 0.9,
+    "length_m": 78.7,
+    "street": "",
+    "highway": "service",
+    "osm_way": "180467151",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.856403,
+      47.046427
+     ],
+     [
+      28.856283,
+      47.046051
+     ],
+     [
+      28.856745,
+      47.045977
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-L-014",
+    "utility": "sewer",
+    "role": "lateral",
+    "diameter_mm": 200,
+    "material": "PVC",
+    "depth_m": 1.8,
+    "slope_pct": 0.9,
+    "length_m": 69.3,
+    "street": "",
+    "highway": "service",
+    "osm_way": "53577292",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.855067,
+      47.04665
+     ],
+     [
+      28.855144,
+      47.046638
+     ],
+     [
+      28.855632,
+      47.046566
+     ],
+     [
+      28.85596,
+      47.046518
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-L-015",
+    "utility": "sewer",
+    "role": "lateral",
+    "diameter_mm": 200,
+    "material": "PVC",
+    "depth_m": 1.8,
+    "slope_pct": 0.9,
+    "length_m": 63.2,
+    "street": "",
+    "highway": "service",
+    "osm_way": "682048725",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.856497,
+      47.04544
+     ],
+     [
+      28.856295,
+      47.044889
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-L-016",
+    "utility": "sewer",
+    "role": "lateral",
+    "diameter_mm": 200,
+    "material": "PVC",
+    "depth_m": 1.8,
+    "slope_pct": 0.9,
+    "length_m": 57.2,
+    "street": "",
+    "highway": "service",
+    "osm_way": "53762635",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.856503,
+      47.047396
+     ],
+     [
+      28.856332,
+      47.046895
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-L-017",
+    "utility": "sewer",
+    "role": "lateral",
+    "diameter_mm": 200,
+    "material": "PVC",
+    "depth_m": 1.8,
+    "slope_pct": 0.9,
+    "length_m": 45.8,
+    "street": "",
+    "highway": "service",
+    "osm_way": "404661191",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.856927,
+      47.045329
+     ],
+     [
+      28.856769,
+      47.044931
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-L-018",
+    "utility": "sewer",
+    "role": "lateral",
+    "diameter_mm": 200,
+    "material": "PVC",
+    "depth_m": 1.8,
+    "slope_pct": 0.9,
+    "length_m": 43.4,
+    "street": "",
+    "highway": "service",
+    "osm_way": "549169035",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.854532,
+      47.045212
+     ],
+     [
+      28.854448,
+      47.045227
+     ],
+     [
+      28.853977,
+      47.045309
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-B-019",
+    "utility": "sewer",
+    "role": "branch",
+    "diameter_mm": 150,
+    "material": "PVC",
+    "depth_m": 1.4,
+    "slope_pct": 1.2,
+    "length_m": 33.9,
+    "street": "",
+    "highway": "service",
+    "osm_way": "53541250",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.857905,
+      47.045331
+     ],
+     [
+      28.857774,
+      47.045351
+     ],
+     [
+      28.857461,
+      47.045363
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-B-020",
+    "utility": "sewer",
+    "role": "branch",
+    "diameter_mm": 150,
+    "material": "PVC",
+    "depth_m": 1.4,
+    "slope_pct": 1.2,
+    "length_m": 25.9,
+    "street": "",
+    "highway": "service",
+    "osm_way": "53540740",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.857541,
+      47.046209
+     ],
+     [
+      28.857209,
+      47.046152
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-B-021",
+    "utility": "sewer",
+    "role": "branch",
+    "diameter_mm": 150,
+    "material": "PVC",
+    "depth_m": 1.4,
+    "slope_pct": 1.2,
+    "length_m": 24.2,
+    "street": "Strada Florilor",
+    "highway": "secondary",
+    "osm_way": "549187163",
+    "data_quality": "SYNTHETIC - illustrative only, NOT survey data",
+    "source": "geometry: OpenStreetMap street centrelines; sewer attributes: generated",
+    "generated": "2026-11-25"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.854451,
+      47.045002
+     ],
+     [
+      28.854532,
+      47.045212
+     ]
+    ]
+   }
+  }
+ ]
+}

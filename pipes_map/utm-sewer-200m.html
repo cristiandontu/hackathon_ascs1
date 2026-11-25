@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rețea de canalizare (ilustrativă) — 200 m în jurul campusului UTM</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+  #map { height: 100%; }
+  .panel {
+    position: absolute; top: 12px; right: 12px; z-index: 1000;
+    background: #fff; padding: 10px 12px; border-radius: 8px; max-width: 280px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.25); font-size: 13px;
+  }
+  .panel h3 { margin: 0 0 8px; font-size: 14px; }
+  .panel label { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+  .sw { display: inline-block; width: 26px; height: 4px; border-radius: 2px; margin-right: 6px; }
+  .note { color: #666; font-size: 11px; line-height: 1.35; margin-top: 8px; }
+  .warn { background: #fff4e5; border-left: 3px solid #e08b1f; padding: 6px 8px; font-size: 11px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="panel">
+  <h3>Canalizare — 200 m, UTM</h3>
+  <div><span class="sw" style="background:#7a4a1f"></span>colector principal</div>
+  <div><span class="sw" style="background:#d97b1f"></span>ramificație</div>
+  <div><span class="sw" style="background:#e0b080"></span>branșament</div>
+  <label style="margin-top:8px"><input type="checkbox" id="plan" /> Plan topografic 1:2000</label>
+  <label><input type="checkbox" id="circle" checked /> Cercul de 200 m</label>
+  <div class="warn"><b>Date sintetice.</b> Geometria urmează străzile reale, dar nu provine din evidența utilităților. Nu folosiți pentru săpături.</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const CENTER = [47.0465, 28.8559];
+const map = L.map('map', { center: CENTER, zoom: 17 });
+
+L.tileLayer.wms('https://geodata.gov.md/geoserver/wms', {
+  layers: 'orthophoto:chisinau_2011', format: 'image/png', version: '1.1.1',
+  transparent: false, attribution: 'Ortofoto 2011 — AGCC / geodata.gov.md'
+}).addTo(map);
+
+const plan = L.tileLayer.wms('https://geodata.gov.md/geoserver/wms', {
+  layers: 'maps:Chisinau_2k', format: 'image/png', version: '1.1.1',
+  transparent: true, opacity: 0.85, attribution: 'AGCC / geodata.gov.md'
+});
+document.getElementById('plan').addEventListener('change', e => {
+  e.target.checked ? plan.addTo(map) : map.removeLayer(plan);
+});
+
+const circle = L.circle(CENTER, {
+  radius: 200, color: '#2b6cb0', weight: 1, dashArray: '6 4', fill: false
+}).addTo(map);
+document.getElementById('circle').addEventListener('change', e => {
+  e.target.checked ? circle.addTo(map) : map.removeLayer(circle);
+});
+
+const style = f => {
+  const r = f.properties.role;
+  return r === 'main'
+    ? { color: '#7a4a1f', weight: 6, opacity: .95 }
+    : r === 'lateral'
+    ? { color: '#d97b1f', weight: 4, opacity: .95 }
+    : { color: '#e0b080', weight: 3, opacity: .95, dashArray: '5 5' };
+};
+
+fetch('utm-sewer-200m.geojson')
+  .then(r => r.json())
+  .then(fc => {
+    L.geoJSON(fc, {
+      style,
+      onEachFeature: (f, layer) => {
+        const p = f.properties;
+        layer.bindPopup(
+          `<b>${p.id}</b><br>${p.role} · Ø${p.diameter_mm} mm · ${p.material}<br>` +
+          `adâncime ~${p.depth_m} m · pantă ${p.slope_pct}%<br>` +
+          `lungime ${p.length_m} m<br>` +
+          (p.street ? `<i>${p.street}</i><br>` : '') +
+          `<small>${p.data_quality}</small>`
+        );
+      }
+    }).addTo(map);
+  });
+
+L.marker(CENTER).addTo(map).bindPopup('Campus UTM — centrul cercului de 200 m');
+</script>
+</body>
+</html>

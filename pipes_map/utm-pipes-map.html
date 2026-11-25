@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Chișinău — plan 1:2000 cu rețele edilitare (zona UTM)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+  #map { height: 100%; background: #f2f2f2; }
+  .panel {
+    position: absolute; top: 12px; right: 12px; z-index: 1000;
+    background: #fff; padding: 10px 12px; border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.25); font-size: 13px; max-width: 270px;
+  }
+  .panel h3 { margin: 0 0 6px; font-size: 14px; }
+  .panel label { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+  .panel input[type=range] { width: 100%; }
+  .note { color: #666; font-size: 11px; margin-top: 6px; line-height: 1.35; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="panel">
+  <h3>Plan topografic 1:2000</h3>
+  <label><input type="checkbox" id="plan" checked /> Plan cu rețele</label>
+  <label>Opacitate <input type="range" id="op" min="0" max="100" value="100" /></label>
+  <label><input type="checkbox" id="orto" /> Ortofoto 2011</label>
+  <div class="note">
+    Sursă: geodata.gov.md (AGCC), strat <code>maps:Chisinau_2k</code>, WMS.
+    Plan de epocă sovietică — rețelele sînt figurate prin simboluri conventionale.
+    Nu folosiți pentru săpături.
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const UTM_CAMPUS = [47.0465, 28.8559];   // str. Studenților / Florilor
+  const UTM_MAIN   = [47.0286, 28.8395];   // bd. Ștefan cel Mare 168
+
+  const map = L.map('map', { center: UTM_CAMPUS, zoom: 16, maxZoom: 22 });
+
+  const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 22, attribution: '&copy; OpenStreetMap'
+  }).addTo(map);
+
+  const wms = (layers, opts = {}) => L.tileLayer.wms('https://geodata.gov.md/geoserver/wms', Object.assign({
+    layers, format: 'image/png', version: '1.1.1', transparent: false,
+    attribution: 'AGCC / geodata.gov.md'
+  }, opts));
+
+  const plan = wms('maps:Chisinau_2k').addTo(map);
+
+  const orto = wms('orthophoto:chisinau_2011', { transparent: true, opacity: 0.55 });
+  document.getElementById('orto').addEventListener('change', e => {
+    e.target.checked ? orto.addTo(map) : map.removeLayer(orto);
+  });
+
+  document.getElementById('plan').addEventListener('change', e => {
+    e.target.checked ? plan.addTo(map) : map.removeLayer(plan);
+  });
+
+  const op = document.getElementById('op');
+  op.addEventListener('input', () => {
+    const v = op.value / 100;
+    plan.setOpacity(v);
+    orto.setOpacity(v * 0.55);
+  });
+
+  L.marker(UTM_CAMPUS).addTo(map).bindPopup('Campus UTM — str. Studenților / Florilor');
+  L.circleMarker(UTM_MAIN, { radius: 7, color: '#c00', fillOpacity: .8 })
+    .addTo(map).bindPopup('UTM — bd. Ștefan cel Mare 168');
+</script>
+</body>
+</html>
