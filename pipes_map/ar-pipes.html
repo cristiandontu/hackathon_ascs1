@@ -38,6 +38,7 @@
   <button class="btn" id="startBtn">Start camera</button>
   <button class="btn" id="orientBtn">Enable motion</button>
   <button class="btn" id="gpsBtn">Use GPS</button>
+  <button class="btn" id="trackBtn">Track GPS</button>
   <button class="btn" id="xrBtn">Enter AR (WebXR)</button>
   <span id="status">idle</span>
 </div>
@@ -342,9 +343,76 @@ async function useGPSOrigin() {
       buildScene();
     },
     (err) => setStatus('gps error: ' + err.message),
-    { enableHighAccuracy: true, timeout: 10000 }
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
   );
 }
+
+const GATE_RADIUS_M = 2100; // must be within mapped area
+let gpsWatchId = null;
+let smoothedPos = null;
+let trackingGPS = false;
+
+function haversineM(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const toR = (d) => d * Math.PI / 180;
+  const dLat = toR(lat2 - lat1);
+  const dLon = toR(lon2 - lon1);
+  const a = Math.sin(dLat/2)**2 + Math.cos(toR(lat1))*Math.cos(toR(lat2))*Math.sin(dLon/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+function smoothPosition(lat, lon) {
+  if (!smoothedPos) { smoothedPos = { lat, lon }; return smoothedPos; }
+  const a = 0.35;
+  smoothedPos.lat += (lat - smoothedPos.lat) * a;
+  smoothedPos.lon += (lon - smoothedPos.lon) * a;
+  return smoothedPos;
+}
+
+function applyGPSPosition(pos) {
+  const lat = pos.coords.latitude;
+  const lon = pos.coords.longitude;
+  const acc = pos.coords.accuracy || 0;
+  const s = smoothPosition(lat, lon);
+  origin = { lat: s.lat, lon: s.lon };
+  useGPS = true;
+  const d = haversineM(s.lat, s.lon, CENTER.lat, CENTER.lon);
+  const within = d <= GATE_RADIUS_M;
+  for (const k of Object.keys(LAYERS)) {
+    if (pipeGroups[k]) pipeGroups[k].visible = within && layerState[k];
+  }
+  buildScene();
+  if (within) {
+    setStatus(`GPS ±${Math.round(acc)}m · ${Math.round(d)}m from UTM center`);
+  } else {
+    setStatus(`Too far: ${Math.round(d)}m from mapped area (need ≤${GATE_RADIUS_M}m)`);
+  }
+}
+
+function startTracking() {
+  if (!navigator.geolocation) { setStatus('no gps'); return; }
+  if (gpsWatchId !== null) return;
+  smoothedPos = null;
+  trackingGPS = true;
+  document.getElementById('trackBtn').textContent = 'Stop tracking';
+  gpsWatchId = navigator.geolocation.watchPosition(
+    applyGPSPosition,
+    (err) => setStatus('gps error: ' + err.message),
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+  );
+}
+
+function stopTracking() {
+  if (gpsWatchId !== null) navigator.geolocation.clearWatch(gpsWatchId);
+  gpsWatchId = null;
+  trackingGPS = false;
+  document.getElementById('trackBtn').textContent = 'Track GPS';
+  setStatus('tracking stopped');
+}
+
+document.getElementById('trackBtn').addEventListener('click', () => {
+  trackingGPS ? stopTracking() : startTracking();
+});
 
 // ---------- ui toggles ----------
 function buildToggles() {
