@@ -1,0 +1,14 @@
+{
+  "name": "hackathon-ascs1-ar-pipes",
+  "version": "1.0.0",
+  "description": "Web AR overlay of synthetic city utility pipes (Chișinău / UTM campus).",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "cert": "mkdir -p certs && openssl req -x509 -newkey rsa:2048 -keyout certs/key.pem -out certs/cert.pem -days 365 -nodes -subj \"/CN=localhost\""
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
