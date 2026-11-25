@@ -29,7 +29,7 @@ The image generates a self-signed HTTPS cert at build time, so camera/motion wor
 Camera and motion sensors require a secure context (HTTPS or localhost) and user permission.
 
 ## Hardcoded paths / coordinates
-- Origin defaults to UTM campus: lat 47.0465, lon 28.8559.
+- Origin defaults to UTM campus: lat 47.062171, lon 28.868165.
 - "Use GPS" re-anchors the scene to the device's current location (useful only if you are on-site).
 - The GeoJSON is fetched relative to the page (`utm-sewer-200m.geojson`).
 
