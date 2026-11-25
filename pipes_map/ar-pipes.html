@@ -53,11 +53,6 @@
     <label>Line width <input type="range" id="lineWidth" min="1" max="8" step="1" value="3" /></label>
     <label>Max distance (m) <input type="range" id="maxDist" min="30" max="500" step="10" value="120" /></label>
   </div>
-  <div id="legend"></div>
-  <div class="warn">
-    Date SINTETICE (ilustrative). Geometria urmează străzile reale (OSM), atributele sunt generate.
-    NU folosiți pentru săpături / proiectare. Hardcoded în jurul campusului UTM, Chișinău.
-  </div>
 </div>
 
 <script type="importmap">
@@ -420,9 +415,7 @@ document.getElementById('trackBtn').addEventListener('click', () => {
 // ---------- ui toggles ----------
 function buildToggles() {
   const container = document.getElementById('toggles');
-  const legend = document.getElementById('legend');
   container.innerHTML = '';
-  legend.innerHTML = '';
   for (const [k, cfg] of Object.entries(LAYERS)) {
     const wrap = document.createElement('label');
     wrap.className = 'toggle';
@@ -437,10 +430,6 @@ function buildToggles() {
     wrap.appendChild(sw);
     wrap.appendChild(document.createTextNode(cfg.label));
     container.appendChild(wrap);
-
-    const leg = document.createElement('div');
-    leg.innerHTML = `<span class="sw" style="background:#${cfg.color.toString(16).padStart(6,'0')}"></span>${cfg.label}`;
-    legend.appendChild(leg);
   }
 }
 
