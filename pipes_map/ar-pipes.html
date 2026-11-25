@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>AR Pipes — Chișinău (UTM campus)</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: system-ui, sans-serif; }
+  #video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+  #canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; }
+  .ui {
+    position: fixed; top: 12px; left: 12px; right: 12px; z-index: 5;
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.8);
+  }
+  .btn {
+    background: rgba(0,0,0,.55); color: #fff; border: 1px solid rgba(255,255,255,.35);
+    padding: 8px 12px; border-radius: 8px; font-size: 13px; cursor: pointer;
+  }
+  .btn:active { background: rgba(255,255,255,.2); }
+  .panel {
+    position: fixed; bottom: 12px; left: 12px; right: 12px; z-index: 5;
+    background: rgba(0,0,0,.6); color: #fff; border-radius: 10px; padding: 10px 12px;
+    font-size: 12px; max-height: 38vh; overflow: auto;
+  }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0; }
+  .sw { display: inline-block; width: 22px; height: 4px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+  .warn { color: #ffd27a; font-size: 11px; margin-top: 6px; }
+  #status { font-size: 12px; }
+  .toggle { display: flex; align-items: center; gap: 4px; }
+</style>
+</head>
+<body>
+<video id="video" playsinline autoplay muted></video>
+<canvas id="canvas"></canvas>
+
+<div class="ui">
+  <button class="btn" id="startBtn">Start camera</button>
+  <button class="btn" id="orientBtn">Enable motion</button>
+  <button class="btn" id="gpsBtn">Use GPS</button>
+  <button class="btn" id="xrBtn">Enter AR (WebXR)</button>
+  <span id="status">idle</span>
+</div>
+
+<div class="panel" id="panel">
+  <div class="row" id="toggles"></div>
+  <div class="row">
+    <label>Depth scale <input type="range" id="depthScale" min="0" max="5" step="0.1" value="1" /></label>
+    <label>Line width <input type="range" id="lineWidth" min="1" max="8" step="1" value="3" /></label>
+    <label>Max distance (m) <input type="range" id="maxDist" min="30" max="500" step="10" value="120" /></label>
+  </div>
+  <div id="legend"></div>
+  <div class="warn">
+    Date SINTETICE (ilustrative). Geometria urmează străzile reale (OSM), atributele sunt generate.
+    NU folosiți pentru săpături / proiectare. Hardcoded în jurul campusului UTM, Chișinău.
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+
+const CENTER = { lat: 47.0465, lon: 28.8559 }; // UTM campus
+const R_EARTH = 6371000;
+const DEG = Math.PI / 180;
+
+// ---------- state ----------
+const statusEl = document.getElementById('status');
+const setStatus = (s) => { statusEl.textContent = s; };
+
+let origin = { lat: CENTER.lat, lon: CENTER.lon };
+let useGPS = false;
+let camera, scene, renderer, controls, video;
+let pipeGroups = {}; // utility -> THREE.Group
+let allFeatures = []; // {utility, feature}
+let orientationEnabled = false;
+let xrSession = null;
+
+// ---------- geo helpers ----------
+function toENU(lat, lon, oLat, oLon) {
+  // returns {x (east m), y (up m), z (north m)} relative to origin
+  const dLat = (lat - oLat) * DEG;
+  const dLon = (lon - oLon) * DEG;
+  const cosLat = Math.cos(oLat * DEG);
+  const x = dLon * R_EARTH * cosLat;          // east
+  const z = dLat * R_EARTH;                    // north
+  return { x, y: 0, z };
+}
+
+// ---------- layer config ----------
+const LAYERS = {
+  sewer:        { label: 'Canalizare (sanitar)', color: 0x7a4a1f, file: 'utm-sewer-200m.geojson', depthMul: 1 },
+  storm_sewer:  { label: 'Canalizare (pluvial)', color: 0x2b6cb0, file: null, depthMul: 1 },
+  water:        { label: 'Apă potabilă', color: 0x1e90ff, file: null, depthMul: 1 },
+  gas:          { label: 'Gaz', color: 0xff8c00, file: null, depthMul: 1 },
+  telecom:      { label: 'Telecomunicații', color: 0x8a2be2, file: null, depthMul: 1 },
+  connections:  { label: 'Branșamente', color: 0x999999, file: null, depthMul: 1 },
+};
+const layerState = {};
+for (const k of Object.keys(LAYERS)) layerState[k] = true;
+
+// ---------- synthetic layer generation from sewer geometry ----------
+function makeSyntheticFeatures(baseFeatures, utility, idPrefix, depthOffset, lateralOffset) {
+  const out = [];
+  for (const f of baseFeatures) {
+    const coords = f.geometry.coordinates.map(([lon, lat]) => [lon + lateralOffset * 1e-5, lat]);
+    // approximate lateral offset in lon is crude; instead offset along perpendicular? keep simple
+    out.push({
+      type: 'Feature',
+      properties: {
+        id: `${idPrefix}-${f.properties.id}`,
+        utility,
+        role: f.properties.role,
+        diameter_mm: Math.round((f.properties.diameter_mm || 200) * 0.8),
+        material: utility === 'water' ? 'PEHD' : utility === 'gas' ? 'PE' : 'PVC',
+        depth_m: Math.max(0.3, (f.properties.depth_m || 1.5) - depthOffset),
+        length_m: f.properties.length_m,
+        street: f.properties.street,
+        data_quality: 'SYNTHETIC',
+      },
+      geometry: { type: 'LineString', coordinates: f.geometry.coordinates },
+    });
+  }
+  return out;
+}
+
+// ---------- WebXR AR ----------
+async function enterXR() {
+  if (!navigator.xr) { setStatus('WebXR not supported'); return; }
+  let supported = false;
+  try { supported = await navigator.xr.isSessionSupported('immersive-ar'); } catch (e) { supported = false; }
+  if (!supported) { setStatus('immersive-ar not supported'); return; }
+  try {
+    const session = await navigator.xr.requestSession('immersive-ar', {
+      requiredFeatures: ['local-floor'],
+      optionalFeatures: ['dom-overlay'],
+      domOverlay: { root: document.body }
+    });
+    xrSession = session;
+    renderer.xr.setSession(session);
+    orientationEnabled = false; // XR handles camera
+    session.addEventListener('end', () => {
+      xrSession = null;
+      setStatus('AR ended');
+    });
+    setStatus('AR session running');
+  } catch (e) {
+    setStatus('AR error: ' + e.message);
+  }
+}
+
+// ---------- load data ----------
+async function loadData() {
+  setStatus('loading data…');
+  // sewer 200m
+  const res = await fetch('utm-sewer-200m.geojson');
+  const gj = await res.json();
+  for (const f of gj.features) {
+    f.properties.utility = 'sewer';
+    allFeatures.push({ utility: 'sewer', feature: f });
+  }
+  // storm: filter 2km? use 200m has no storm. Generate from sewer geometry as parallel offset by marking? 
+  // Instead create storm layer from a shifted copy of sewer mains
+  const stormFeats = makeSyntheticFeatures(gj.features.filter(f=>f.properties.role==='main'||f.properties.role==='lateral'), 'storm_sewer', 'ST', 1.2, 0);
+  for (const f of stormFeats) allFeatures.push({ utility: 'storm_sewer', feature: f });
+
+  const waterFeats = makeSyntheticFeatures(gj.features, 'water', 'WA', 0.5, 0);
+  for (const f of waterFeats) allFeatures.push({ utility: 'water', feature: f });
+
+  const gasFeats = makeSyntheticFeatures(gj.features.filter(f=>f.properties.role!=='branch'), 'gas', 'GA', 0.3, 0);
+  for (const f of gasFeats) allFeatures.push({ utility: 'gas', feature: f });
+
+  const telFeats = makeSyntheticFeatures(gj.features.filter(f=>f.properties.role==='branch'), 'telecom', 'TC', 0.2, 0);
+  for (const f of telFeats) allFeatures.push({ utility: 'telecom', feature: f });
+
+  // connections from 200m? none; use branches as connections-ish
+  const connFeats = gj.features.filter(f=>f.properties.role==='branch').map(f => ({
+    type:'Feature', properties:{...f.properties, utility:'connections', id:'CN-'+f.properties.id}, geometry:f.geometry
+  }));
+  for (const f of connFeats) allFeatures.push({ utility: 'connections', feature: f });
+
+  setStatus(`loaded ${allFeatures.length} features`);
+  buildScene();
+}
+
+// ---------- three.js setup ----------
+function initThree() {
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 1000);
+  camera.position.set(0, 1.6, 0);
+
+  renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('canvas'), alpha: true, antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.xr.enabled = true;
+
+  const light = new THREE.AmbientLight(0xffffff, 0.9);
+  scene.add(light);
+  const dl = new THREE.DirectionalLight(0xffffff, 0.6);
+  dl.position.set(1, 2, 1);
+  scene.add(dl);
+
+  // ground grid for reference
+  const grid = new THREE.GridHelper(200, 40, 0x444444, 0x222222);
+  grid.position.y = -0.01;
+  scene.add(grid);
+
+  // groups per utility
+  for (const k of Object.keys(LAYERS)) {
+    pipeGroups[k] = new THREE.Group();
+    scene.add(pipeGroups[k]);
+  }
+  window.pipeGroups = pipeGroups;
+  window.scene = scene;
+
+  // manual device orientation state
+  window.__deviceOrient = { alpha:0, beta:0, gamma:0, orient:0 };
+  controls = { enabled: false };
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+  renderer.setAnimationLoop(animate);
+}
+
+function buildScene() {
+  // clear
+  for (const k of Object.keys(LAYERS)) {
+    while (pipeGroups[k].children.length) pipeGroups[k].remove(pipeGroups[k].children[0]);
+  }
+
+  const depthScale = parseFloat(document.getElementById('depthScale').value);
+  const lw = parseFloat(document.getElementById('lineWidth').value);
+  const maxDist = parseFloat(document.getElementById('maxDist').value);
+
+  for (const { utility, feature } of allFeatures) {
+    if (!layerState[utility]) continue;
+    const g = feature.geometry;
+    if (!g || g.type !== 'LineString') continue;
+    const coords = g.coordinates;
+    const pts = [];
+    for (const [lon, lat] of coords) {
+      const enu = toENU(lat, lon, origin.lat, origin.lon);
+      // distance filter
+      const horiz = Math.hypot(enu.x, enu.z);
+      if (horiz > maxDist + 50) { /* still include if any segment near? skip point */ }
+      const depth = (feature.properties.depth_m || 1) * depthScale;
+      pts.push(new THREE.Vector3(enu.x, -depth, -enu.z)); // z north -> -z for three (forward)
+    }
+    if (pts.length < 2) continue;
+
+    const cfg = LAYERS[utility];
+    const color = cfg.color;
+    const geom = new LineGeometry();
+    const positions = [];
+    for (const p of pts) { positions.push(p.x, p.y, p.z); }
+    geom.setPositions(positions);
+
+    const mat = new LineMaterial({
+      color, linewidth: lw, worldUnits: false, resolution: new THREE.Vector2(window.innerWidth, window.innerHeight),
+      transparent: true, opacity: 0.9,
+    });
+    const line = new Line2(geom, mat);
+    line.computeLineDistances();
+    pipeGroups[utility].add(line);
+  }
+}
+
+// ---------- camera ----------
+async function startCamera() {
+  try {
+    video = document.getElementById('video');
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    video.srcObject = stream;
+    await video.play();
+    setStatus('camera on');
+  } catch (e) {
+    setStatus('camera error: ' + e.message);
+  }
+}
+
+// ---------- orientation ----------
+function applyOrientation() {
+  if (!orientationEnabled) return;
+  const d = window.__deviceOrient;
+  const alpha = (d.alpha || 0) * DEG;
+  const beta = (d.beta || 0) * DEG;
+  const gamma = (d.gamma || 0) * DEG;
+  const orient = (d.orient || 0) * DEG;
+  const euler = new THREE.Euler(beta, alpha, -gamma, 'YXZ');
+  camera.quaternion.setFromEuler(euler);
+  const q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
+  camera.quaternion.multiply(q1);
+  const zee = new THREE.Vector3(0, 0, 1);
+  const q0 = new THREE.Quaternion().setFromAxisAngle(zee, -orient);
+  camera.quaternion.multiply(q0);
+}
+
+async function enableOrientation() {
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const r = await DeviceOrientationEvent.requestPermission();
+      if (r !== 'granted') { setStatus('orientation denied'); return; }
+    }
+    window.addEventListener('deviceorientation', (e) => {
+      window.__deviceOrient.alpha = e.alpha;
+      window.__deviceOrient.beta = e.beta;
+      window.__deviceOrient.gamma = e.gamma;
+    }, true);
+    window.addEventListener('orientationchange', () => {
+      window.__deviceOrient.orient = window.orientation || (screen.orientation && screen.orientation.angle) || 0;
+    }, true);
+    window.__deviceOrient.orient = window.orientation || (screen.orientation && screen.orientation.angle) || 0;
+    orientationEnabled = true;
+    controls.enabled = true;
+    setStatus('motion on');
+  } catch (e) {
+    setStatus('motion error: ' + e.message);
+  }
+}
+
+// ---------- gps ----------
+async function useGPSOrigin() {
+  if (!navigator.geolocation) { setStatus('no gps'); return; }
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      origin = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+      useGPS = true;
+      setStatus(`gps ${origin.lat.toFixed(5)},${origin.lon.toFixed(5)}`);
+      buildScene();
+    },
+    (err) => setStatus('gps error: ' + err.message),
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+}
+
+// ---------- ui toggles ----------
+function buildToggles() {
+  const container = document.getElementById('toggles');
+  const legend = document.getElementById('legend');
+  container.innerHTML = '';
+  legend.innerHTML = '';
+  for (const [k, cfg] of Object.entries(LAYERS)) {
+    const wrap = document.createElement('label');
+    wrap.className = 'toggle';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = layerState[k];
+    cb.addEventListener('change', () => { layerState[k] = cb.checked; pipeGroups[k].visible = cb.checked; });
+    wrap.appendChild(cb);
+    const sw = document.createElement('span');
+    sw.className = 'sw';
+    sw.style.background = '#' + cfg.color.toString(16).padStart(6, '0');
+    wrap.appendChild(sw);
+    wrap.appendChild(document.createTextNode(cfg.label));
+    container.appendChild(wrap);
+
+    const leg = document.createElement('div');
+    leg.innerHTML = `<span class="sw" style="background:#${cfg.color.toString(16).padStart(6,'0')}"></span>${cfg.label}`;
+    legend.appendChild(leg);
+  }
+}
+
+// ---------- render loop ----------
+function animate() {
+  if (orientationEnabled && !xrSession) applyOrientation();
+  renderer.render(scene, camera);
+}
+
+// ---------- init ----------
+initThree();
+buildToggles();
+loadData().then(() => { buildScene(); });
+
+document.getElementById('startBtn').addEventListener('click', startCamera);
+document.getElementById('orientBtn').addEventListener('click', enableOrientation);
+document.getElementById('gpsBtn').addEventListener('click', useGPSOrigin);
+document.getElementById('xrBtn').addEventListener('click', enterXR);
+document.getElementById('depthScale').addEventListener('input', buildScene);
+document.getElementById('lineWidth').addEventListener('input', buildScene);
+document.getElementById('maxDist').addEventListener('input', buildScene);
+
+setStatus('ready (synthetic data)');
+</script>
+</body>
+</html>
