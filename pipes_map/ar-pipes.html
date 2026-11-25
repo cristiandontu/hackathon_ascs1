@@ -42,6 +42,7 @@
   <button class="btn" id="gpsBtn">Use GPS</button>
   <button class="btn" id="trackBtn">Track GPS</button>
   <button class="btn" id="layersBtn">Layers & Settings</button>
+  <button class="btn" id="mapBtn">Open map</button>
   <button class="btn" id="xrBtn">Enter AR (WebXR)</button>
   <span id="status">idle</span>
 </div>
@@ -451,11 +452,14 @@ document.getElementById('xrBtn').addEventListener('click', enterXR);
 document.getElementById('layersBtn').addEventListener('click', () => {
   document.getElementById('panel').classList.toggle('show');
 });
+document.getElementById('mapBtn').addEventListener('click', () => {
+  window.open(`https://www.openstreetmap.org/?mlat=${CENTER.lat}&mlon=${CENTER.lon}#map=17/${CENTER.lat}/${CENTER.lon}`, '_blank');
+});
 document.getElementById('depthScale').addEventListener('input', buildScene);
 document.getElementById('lineWidth').addEventListener('input', buildScene);
 document.getElementById('maxDist').addEventListener('input', buildScene);
 
-setStatus('ready (synthetic data)');
+setStatus('ready — mapped area: 47.0465, 28.8559 (UTM campus). Press "Track GPS" to check distance.');
 </script>
 </body>
 </html>
