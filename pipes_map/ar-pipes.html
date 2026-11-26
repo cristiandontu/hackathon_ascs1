@@ -35,7 +35,6 @@
   <div id="status">Rețeaua de canalizare (date sintetice) · 10 km în jurul Tekwill</div>
   <div class="row">
     <button class="btn main" id="startBtn">Start AR</button>
-    <button class="btn" id="demoBtn">Demo (trage pentru a privi)</button>
     <button class="btn" id="mapBtn">Hartă</button>
     <button class="btn" id="setBtn">⚙</button>
   </div>
@@ -157,7 +156,7 @@ function rebuild() {
   const segNear = (ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((ox - ax) * dx + (oy - ay) * dy) / l2)) : 0; return Math.hypot(ax + t * dx - ox, ay + t * dy - oy) <= D; };
   for (const f of pipes.values()) {
     if (!show[ROLE[f.r].grp] || !near(f)) continue;
-    const c = f.c, y = -f.dep * depS, out = buf[f.r];
+    const c = f.c, y = -(f.dep * depS + 1), out = buf[f.r];
     for (let i = 0; i < c.length - 2; i += 2) if (segNear(c[i], c[i + 1], c[i + 2], c[i + 3])) out.push(c[i] - ox, y, -(c[i + 1] - oy), c[i + 2] - ox, y, -(c[i + 3] - oy));
   }
   if (show.buildings) for (const f of blds.values()) {
@@ -182,7 +181,7 @@ function updateCamera() {
   euler.set(ori.b * DEG, (ori.a - t) * DEG, -ori.g * DEG, 'YXZ');       // north = -Z, east = +X, up = +Y
   qT.setFromEuler(euler); qT.multiply(q1); qT.multiply(q0.setFromAxisAngle(zee, -screenAngle() * DEG));
   camera.quaternion.slerp(qT, .35);                                       // smooth the sensor jitter
-  camera.position.set(user.x - view.ox, +$('eye').value / 10, -(user.y - view.oy));
+  camera.position.set(0, +$('eye').value / 10, 0);
 }
 function onOrient(e) {
   if (demo) return;
@@ -263,10 +262,6 @@ $('startBtn').onclick = async () => {
   await startCamera(); startGPS(); started = true;
   if (motion) setStatus('Aștept poziția GPS…');
 };
-$('demoBtn').onclick = () => {
-  demo = true; stopGPS(); user.x = 0; user.y = 0; user.has = true; user.acc = 0; ori.a = 0; ori.b = 70; ori.g = 0; started = true;
-  setStatus('Demo: Tekwill. Trage cu degetul/mouse-ul ca să privești în jur.'); ensureTiles(); rebuild();
-};
 let drag = null;
 $('canvas').addEventListener('pointerdown', e => { if (demo) drag = [e.clientX, e.clientY]; });
 addEventListener('pointerup', () => drag = null);
@@ -278,7 +273,12 @@ for (const [k, label] of Object.entries(GROUPS)) {
   c.onclick = () => { show[k] = !show[k]; c.classList.toggle('on', show[k]); rebuild(); }; $('chips').appendChild(c);
 }
 $('setBtn').onclick = () => { const s = $('set'); s.style.display = s.style.display === 'block' ? 'none' : 'block'; };
-$('mapBtn').onclick = () => window.open(MAP_FILE, '_blank');
+$('mapBtn').onclick = () => {
+  const s = $('set'); if (s) s.style.display = 'none';
+  const a = document.createElement('a');
+  a.href = MAP_FILE; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+};
 const fmt = { rng: v => v + ' m', dep: v => '×' + (+v).toFixed(1), wid: v => '×' + (+v).toFixed(1), eye: v => (v / 10).toFixed(1) + ' m', fov: v => v + '°', trim: v => v + '°' };
 const KEY = 'arpipes.settings';
 try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in fmt) if (s[k] != null) $(k).value = s[k]; } catch (e) {}

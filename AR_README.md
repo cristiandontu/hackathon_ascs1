@@ -40,7 +40,7 @@ CERT_IP=192.168.1.20 docker compose up --build
 2. Hold the phone upright and look around. The top bar shows the nearest pipe (type, size, depth, distance, direction).
 3. If the pipes are rotated against the street, move **Corecție busolă** until they line up. If they move too fast or too slowly when you turn,
    change **FOV cameră**. **Adâncime ×** exaggerates depth, **Grosime ×** the pipe width, **Rază vizibilă** how far you see.
-4. **Demo** shows Tekwill without sensors (drag to look around), useful on a PC.
+
 
 ## How it works
 - The map file holds 190,000 pipe segments, too much for a phone. `make-ar-tiles.py` cuts it into 500 m tiles; the page loads only
