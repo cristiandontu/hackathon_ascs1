@@ -288,7 +288,7 @@ $('mapBtn').onclick = () => {
 };
 const fmt = { rng: v => v + ' m', dep: v => '×' + (+v).toFixed(1), wid: v => '×' + (+v).toFixed(1), eye: v => (v / 10).toFixed(1) + ' m', fov: v => v + '°', trim: v => v + '°', thr: v => v + ' m' };
 const KEY = 'arpipes.settings';
-try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in fmt) if (s[k] != null) $(k).value = s[k]; } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in fmt) if (s[k] != null) $(k).value = s[k]; if (s.dep == null || +s.dep <= 4) $('dep').value = 10; } catch (e) { $('dep').value = 10; }
 for (const k in fmt) {
   const el = $(k), upd = () => { $(k + 'v').textContent = fmt[k](el.value); };
   el.addEventListener('input', () => { upd(); if (k === 'fov') resize(); if (['rng', 'dep', 'wid'].includes(k)) { rebuild(); ensureTiles(); }
