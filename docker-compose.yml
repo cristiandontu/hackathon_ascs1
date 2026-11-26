@@ -1,6 +1,9 @@
 services:
   ar-pipes:
-    build: .
+    build:
+      context: .
+      args:
+        CERT_IP: ${CERT_IP:-}
     image: hackathon-ascs1-ar-pipes:demo
     container_name: ar-pipes
     ports:
