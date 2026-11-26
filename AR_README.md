@@ -30,10 +30,14 @@ and phones then block camera, motion and GPS.
 
 ### Option B — Docker
 ```bash
-docker compose up --build
-# optional, so the certificate also matches your LAN address:
+# Use your PC's LAN IP so the phone does not get a certificate warning:
 CERT_IP=192.168.1.20 docker compose up --build
+# then open https://192.168.1.20:8080/ on the phone and accept the cert once
 ```
+The image generates a self-signed HTTPS certificate (phone camera/motion/GPS need HTTPS)
+and builds the AR tiles from the map file during the build, so no other setup is required.
+Without CERT_IP the cert only covers localhost; the phone still works after tapping
+"Advanced -> proceed" on the browser warning.
 
 ## Using it
 1. Press **Start AR** and allow motion, camera and location (iOS asks for motion first).

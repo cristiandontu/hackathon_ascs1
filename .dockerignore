@@ -1,0 +1,9 @@
+node_modules/
+certs/
+*.pem
+.git/
+pipes_map_old/
+.DS_Store
+Thumbs.db
+*.pyc
+__pycache__/
