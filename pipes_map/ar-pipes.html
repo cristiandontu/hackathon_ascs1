@@ -50,6 +50,7 @@
     <label>Înălțime ochi <input type="range" id="eye" min="10" max="20" step="1" value="15"><span class="v" id="eyev"></span></label>
     <label>FOV cameră <input type="range" id="fov" min="40" max="95" value="65"><span class="v" id="fovv"></span></label>
     <label>Corecție busolă <input type="range" id="trim" min="-180" max="180" value="0"><span class="v" id="trimv"></span></label>
+    <label>Prag mișcare <input type="range" id="thr" min="10" max="200" step="10" value="60"><span class="v" id="thrv"></span></label>
   </div>
 </div>
 
@@ -214,7 +215,7 @@ function onFix(p) {
   setStatus(out > 300 ? `Ești în afara zonei cartografiate (${(Math.hypot(user.x, user.y) / 1000).toFixed(1)} km de Tekwill).` :
     `GPS ±${Math.round(acc)} m` + (acc > 20 ? ' — precizie slabă, conductele pot fi deplasate' : ''));
   ensureTiles();
-  if (Math.hypot(user.x - view.ox, user.y - view.oy) > 30) rebuild();
+  if (Math.hypot(user.x - view.ox, user.y - view.oy) > +$('thr').value) rebuild();
 }
 function startGPS() {
   if (gpsWatch !== null || demo) return;
@@ -279,7 +280,7 @@ $('mapBtn').onclick = () => {
   a.href = MAP_FILE; a.target = '_blank'; a.rel = 'noopener noreferrer';
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
 };
-const fmt = { rng: v => v + ' m', dep: v => '×' + (+v).toFixed(1), wid: v => '×' + (+v).toFixed(1), eye: v => (v / 10).toFixed(1) + ' m', fov: v => v + '°', trim: v => v + '°' };
+const fmt = { rng: v => v + ' m', dep: v => '×' + (+v).toFixed(1), wid: v => '×' + (+v).toFixed(1), eye: v => (v / 10).toFixed(1) + ' m', fov: v => v + '°', trim: v => v + '°', thr: v => v + ' m' };
 const KEY = 'arpipes.settings';
 try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in fmt) if (s[k] != null) $(k).value = s[k]; } catch (e) {}
 for (const k in fmt) {
