@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rețea de canalizare (ilustrativă) — orașul Chișinău (rază 10 km)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+  #map { height: 100%; }
+  .panel {
+    position: absolute; top: 12px; right: 12px; z-index: 1000;
+    background: #fff; padding: 10px 12px; border-radius: 8px; width: 292px;
+    box-shadow: 0 2px 12px rgba(0,0,0,.28); font-size: 12.5px;
+  }
+  .panel h3 { margin: 0 0 2px; font-size: 14px; }
+  .sub { color: #666; font-size: 11px; margin-bottom: 8px; }
+  .grp { border-top: 1px solid #eee; padding-top: 6px; margin-top: 6px; }
+  .grp-title { font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #444; margin-bottom: 3px; }
+  .panel label { display: flex; gap: 6px; align-items: center; margin: 3px 0; cursor: pointer; }
+  .panel label span.c { color: #777; margin-left: auto; font-variant-numeric: tabular-nums; }
+  .sw { display: inline-block; width: 24px; height: 4px; border-radius: 2px; flex: 0 0 24px; }
+  .warn { background: #fff4e5; border-left: 3px solid #e08b1f; padding: 6px 8px; font-size: 10.5px; margin-top: 8px; line-height: 1.35; }
+  .stat { color: #555; font-size: 10.5px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="panel">
+  <h3>Canalizare — Chișinău</h3>
+  <div class="sub">rază 10 km · acoperă tot orașul (centru: Tekwill)</div>
+
+  <div class="grp">
+    <div class="grp-title">Canalizare menajeră</div>
+    <label><input type="checkbox" data-g="main" checked /><span class="sw" style="background:#5a3512"></span>colector principal<span class="c" id="c-main"></span></label>
+    <label><input type="checkbox" data-g="lateral" checked /><span class="sw" style="background:#c46a1a"></span>ramificație<span class="c" id="c-lateral"></span></label>
+    <label><input type="checkbox" data-g="branch" checked /><span class="sw" style="background:#e3a86a"></span>conductă de stradă<span class="c" id="c-branch"></span></label>
+  </div>
+
+  <div class="grp">
+    <div class="grp-title">Canalizare pluvială</div>
+    <label><input type="checkbox" data-g="storm_main" checked /><span class="sw" style="background:#1f6fb2"></span>colector pluvial<span class="c" id="c-storm_main"></span></label>
+    <label><input type="checkbox" data-g="storm_lateral" checked /><span class="sw" style="background:#6aa6d8"></span>ramificație pluvială<span class="c" id="c-storm_lateral"></span></label>
+  </div>
+
+  <div class="grp">
+    <div class="grp-title">Fundal</div>
+    <label><input type="checkbox" id="buildings" checked />Clădiri / case<span class="c" id="c-buildings"></span></label>
+    <label><input type="checkbox" id="orto" checked />Ortofoto 2011</label>
+    <label><input type="checkbox" id="plan" />Plan topografic 1:2000</label>
+    <label><input type="checkbox" id="circle" checked />Cercul de 10 km</label>
+  </div>
+
+  <div class="stat" id="stat">se încarcă…</div>
+  <div class="warn"><b>Date sintetice.</b> Traseele urmează străzile reale, dar nu provin din evidența Apă-Canal. Branșamentele clădirilor sunt omise la această scară. Nu folosiți pentru săpături sau proiectare.</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const CENTER = [47.0635, 28.8675]; // Str. Studenților 9/11 (Tekwill)
+const map = L.map('map', {
+  center: CENTER, zoom: 12, preferCanvas: true,
+  renderer: L.canvas({ padding: 0.4 })
+});
+
+// ---------- base layers ----------
+const orto = L.tileLayer.wms('https://geodata.gov.md/geoserver/wms', {
+  layers: 'orthophoto:chisinau_2011', format: 'image/png', version: '1.1.1',
+  transparent: false, attribution: 'Ortofoto 2011 — AGCC / geodata.gov.md'
+}).addTo(map);
+
+const plan = L.tileLayer.wms('https://geodata.gov.md/geoserver/wms', {
+  layers: 'maps:Chisinau_2k', format: 'image/png', version: '1.1.1',
+  transparent: true, opacity: 0.9, attribution: 'AGCC / geodata.gov.md'
+});
+
+document.getElementById('orto').addEventListener('change', e => {
+  e.target.checked ? orto.addTo(map) : map.removeLayer(orto);
+});
+document.getElementById('plan').addEventListener('change', e => {
+  e.target.checked ? plan.addTo(map) : map.removeLayer(plan);
+});
+
+const circle = L.circle(CENTER, {
+  radius: 10000, color: '#0b5cab', weight: 1.5, dashArray: '8 6', fill: false
+}).addTo(map);
+document.getElementById('circle').addEventListener('change', e => {
+  e.target.checked ? circle.addTo(map) : map.removeLayer(circle);
+});
+map.fitBounds(circle.getBounds(), { padding: [16, 16] });
+
+L.marker(CENTER).addTo(map).bindPopup('<b>Str. Studenților 9/11</b><br>Tekwill — centrul cercului de 10 km');
+
+// ---------- styles ----------
+const STYLE = {
+  main:          { color: '#5a3512', weight: 5,   opacity: 0.95 },
+  lateral:       { color: '#c46a1a', weight: 2.6, opacity: 0.9  },
+  branch:        { color: '#e3a86a', weight: 1.0, opacity: 0.6  },
+  storm_main:    { color: '#1f6fb2', weight: 3,   opacity: 0.85 },
+  storm_lateral: { color: '#6aa6d8', weight: 1.6, opacity: 0.75 }
+};
+const styleFor = f => STYLE[f.properties.role] || { color: '#999', weight: 1 };
+
+const popupHtml = p => {
+  const extra = p.addr ? `<br>${p.addr}` : p.street ? `<br><i>${p.street}</i>` : '';
+  return `<b>${p.id}</b><br>${p.role} · Ø${p.diameter_mm} mm · ${p.material}` +
+    `<br>adâncime ~${p.depth_m} m · pantă ${p.slope_pct}%` +
+    `<br>lungime ${p.length_m} m${extra}` +
+    `<br><small style="color:#a35">${p.data_quality}</small>`;
+};
+
+// ---------- buildings: batched canvas overlay (67k footprints, drawn in one path) ----------
+const buildingPane = map.createPane('buildingsPane');
+buildingPane.style.zIndex = 350;
+buildingPane.style.pointerEvents = 'none';
+
+const BuildingLayer = L.Layer.extend({
+  initialize(buildings, options) {
+    this._buildings = buildings;
+    L.setOptions(this, options);
+  },
+  onAdd(map) {
+    this._map = map;
+    const c = this._canvas = L.DomUtil.create('canvas', 'leaflet-zoom-animated');
+    c.style.position = 'absolute';
+    (map.getPane(this.options.pane) || map.getPane('overlayPane')).appendChild(c);
+    map.on('moveend zoomend viewreset resize', this._redraw, this);
+    this._redraw();
+  },
+  onRemove(map) {
+    map.off('moveend zoomend viewreset resize', this._redraw, this);
+    if (this._canvas) L.DomUtil.remove(this._canvas);
+    this._canvas = null;
+    this._map = null;
+  },
+  _redraw() {
+    const map = this._map;
+    if (!map || !this._canvas) return;
+    const size = map.getSize();
+    const pad = this.options.padding;
+    const w = size.x * (1 + pad * 2);
+    const h = size.y * (1 + pad * 2);
+    const ox = -size.x * pad;
+    const oy = -size.y * pad;
+    const tl = map.containerPointToLayerPoint([ox, oy]);
+    L.DomUtil.setPosition(this._canvas, tl);
+
+    const dpr = window.devicePixelRatio || 1;
+    this._canvas.width = Math.round(w * dpr);
+    this._canvas.height = Math.round(h * dpr);
+    this._canvas.style.width = w + 'px';
+    this._canvas.style.height = h + 'px';
+
+    const ctx = this._canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    // Pre-projected Web-Mercator coordinates: canvas = norm * scale - offset.
+    const scale = 256 * Math.pow(2, map.getZoom());
+    const origin = map.getPixelOrigin();
+    const dx = origin.x + tl.x;
+    const dy = origin.y + tl.y;
+
+    const vb = map.getBounds().pad(pad + 0.05);
+    const south = vb.getSouth(), north = vb.getNorth(), west = vb.getWest(), east = vb.getEast();
+    ctx.beginPath();
+    for (const b of this._buildings) {
+      if (b.n < south || b.s > north || b.e < west || b.w > east) continue; // cull off-screen
+      const xy = b.xy;
+      for (let i = 0; i < xy.length; i += 2) {
+        const x = xy[i] * scale - dx;
+        const y = xy[i + 1] * scale - dy;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      // ring is already closed in the data; avoid ctx.closePath() (very slow at this scale)
+    }
+    ctx.globalAlpha = this.options.fillOpacity;
+    ctx.fillStyle = this.options.fillColor;
+    ctx.fill();
+    ctx.globalAlpha = this.options.opacity;
+    ctx.strokeStyle = this.options.color;
+    ctx.lineWidth = this.options.weight;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+});
+
+let buildingLayer = null;
+const buildingsEl = document.getElementById('buildings');
+
+fetch('buildings-10km.geojson')
+  .then(r => r.json())
+  .then(fc => {
+    const buildings = fc.features.map(f => {
+      const coords = f.geometry.coordinates[0];
+      const xy = new Float32Array(coords.length * 2);
+      let s = 90, n = -90, w = 180, e = -180;
+      for (let i = 0; i < coords.length; i++) {
+        const lon = coords[i][0], lat = coords[i][1];
+        // normalised Web Mercator, 0..1
+        xy[i * 2] = (lon + 180) / 360;
+        xy[i * 2 + 1] = (1 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / Math.PI) / 2;
+        if (lat < s) s = lat;
+        if (lat > n) n = lat;
+        if (lon < w) w = lon;
+        if (lon > e) e = lon;
+      }
+      return { xy, s, n, w, e };
+    });
+    buildingLayer = new BuildingLayer(buildings, {
+      pane: 'buildingsPane',
+      padding: 0.35,
+      fillColor: '#b9ae99',
+      fillOpacity: 0.30,
+      color: '#6f6455',
+      opacity: 0.55,
+      weight: 0.5
+    });
+    if (buildingsEl.checked) buildingLayer.addTo(map);
+    document.getElementById('c-buildings').textContent = buildings.length.toLocaleString('ro-RO');
+  })
+  .catch(e => {
+    console.warn('buildings:', e);
+    buildingsEl.disabled = true;
+  });
+
+buildingsEl.addEventListener('change', e => {
+  if (!buildingLayer) return;
+  e.target.checked ? buildingLayer.addTo(map) : map.removeLayer(buildingLayer);
+});
+
+// ---------- data ----------
+const groups = {};
+const counts = {};
+let totalM = 0;
+
+fetch('utm-sewer-911-10km.geojson')
+  .then(r => r.json())
+  .then(fc => {
+    const byRole = {};
+    for (const f of fc.features) {
+      const r = f.properties.role;
+      (byRole[r] = byRole[r] || []).push(f);
+      totalM += f.properties.length_m;
+      counts[r] = (counts[r] || 0) + 1;
+    }
+
+    for (const [role, feats] of Object.entries(byRole)) {
+      const heavy = role !== 'branch';
+      groups[role] = L.geoJSON({ type: 'FeatureCollection', features: feats }, {
+        style: styleFor,
+        onEachFeature: heavy
+          ? (f, layer) => layer.bindPopup(popupHtml(f.properties))
+          : undefined
+      }).addTo(map);
+    }
+
+    for (const [role, n] of Object.entries(counts)) {
+      const el = document.getElementById('c-' + role);
+      if (el) el.textContent = n.toLocaleString('ro-RO');
+    }
+    document.getElementById('stat').textContent =
+      `${fc.features.length.toLocaleString('ro-RO')} tronsoane · ${(totalM / 1000).toFixed(0)} km de conductă`;
+
+    document.querySelectorAll('input[data-g]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const g = groups[cb.dataset.g];
+        if (!g) return;
+        cb.checked ? g.addTo(map) : map.removeLayer(g);
+      });
+    });
+  })
+  .catch(e => {
+    document.getElementById('stat').textContent = 'eroare la încărcarea GeoJSON: ' + e.message;
+  });
+</script>
+</body>
+</html>
