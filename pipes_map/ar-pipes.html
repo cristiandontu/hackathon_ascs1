@@ -100,6 +100,12 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 1000);
 const groupObj = {}; for (const k of Object.keys(GROUPS)) { groupObj[k] = new THREE.Group(); scene.add(groupObj[k]); }
 const mats = [];
+// Faint ground reference so it is clear where "ground level" (y = 0) is.
+const groundGrid = new THREE.GridHelper(2000, 40, 0x444444, 0x222222);
+groundGrid.position.y = 0;
+groundGrid.material.opacity = 0.25;
+groundGrid.material.transparent = true;
+scene.add(groundGrid);
 
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -157,7 +163,7 @@ function rebuild() {
   const segNear = (ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((ox - ax) * dx + (oy - ay) * dy) / l2)) : 0; return Math.hypot(ax + t * dx - ox, ay + t * dy - oy) <= D; };
   for (const f of pipes.values()) {
     if (!show[ROLE[f.r].grp] || !near(f)) continue;
-    const c = f.c, y = -(f.dep * depS + 1), out = buf[f.r];
+    const c = f.c, y = -(f.dep * depS + 3), out = buf[f.r];
     for (let i = 0; i < c.length - 2; i += 2) if (segNear(c[i], c[i + 1], c[i + 2], c[i + 3])) out.push(c[i] - ox, y, -(c[i + 1] - oy), c[i + 2] - ox, y, -(c[i + 3] - oy));
   }
   if (show.buildings) for (const f of blds.values()) {
