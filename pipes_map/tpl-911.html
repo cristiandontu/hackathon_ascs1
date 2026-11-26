@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Canalizare + branșamente (ilustrativ) — Chișinău, Str. Studenților 9/11</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+  #map { height: 100%; }
+  .panel { position: absolute; top: 56px; right: 12px; z-index: 1000; background: #fff; padding: 10px 12px;
+    border-radius: 8px; width: min(292px, calc(100vw - 24px)); max-height: calc(100% - 68px); overflow: auto; box-shadow: 0 2px 12px rgba(0,0,0,.28); font-size: 12.5px; }
+  .panel h3 { margin: 0 0 2px; font-size: 14px; } .sub { color: #666; font-size: 11px; margin-bottom: 8px; }
+  .grp { border-top: 1px solid #eee; padding-top: 6px; margin-top: 6px; }
+  .grp-title { font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #444; margin-bottom: 3px; }
+  .panel label { display: flex; gap: 6px; align-items: center; margin: 3px 0; cursor: pointer; }
+  .panel label .c { color: #777; margin-left: auto; font-variant-numeric: tabular-nums; }
+  .sw { display: inline-block; width: 24px; height: 4px; border-radius: 2px; flex: 0 0 24px; }
+  .warn { background: #fff4e5; border-left: 3px solid #e08b1f; padding: 6px 8px; font-size: 10.5px; margin-top: 8px; line-height: 1.35; }
+  .stat { color: #555; font-size: 10.5px; margin-top: 6px; }
+  .note { color: #666; font-size: 10.5px; line-height: 1.35; margin: 4px 0; }
+  .panel button { width: 100%; margin-top: 4px; padding: 6px; border: 1px solid #bbb; border-radius: 6px; background: #f7f7f7; font: inherit; cursor: pointer; }
+  .panel.hide { display: none; }
+  .tog { position: absolute; top: 12px; right: 12px; z-index: 1001; background: #fff; border: 0; border-radius: 8px; padding: 10px 14px; font: 600 14px system-ui, sans-serif; box-shadow: 0 2px 10px rgba(0,0,0,.3); cursor: pointer; }
+  .hd { width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 3px solid #e8590c; box-shadow: 0 1px 4px rgba(0,0,0,.5); box-sizing: border-box; }
+  .hd.c { border-color: #0b5cab; }
+  .cvl { position: absolute; top: 0; left: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<button class="tog" id="tog">✕ Ascunde meniul</button>
+<div class="panel" id="panel">
+  <h3>Canalizare + branșamente</h3>
+  <div class="sub">Str. Studenților 9/11 (Tekwill) · trageți cercul pentru a alege zona</div>
+  <div class="grp"><div class="grp-title">Zona afișată</div>
+    <label>Rază <input type="range" id="rad" min="50" max="10000" step="10" style="flex:1" /><b id="radv" style="width:58px;text-align:right"></b></label>
+    <label><input type="checkbox" id="all" />Arată toată harta (fără cerc)</label>
+    <label><input type="checkbox" id="lock" />Blochează cercul (trageți harta și în interiorul lui)</label>
+    <div class="note">Apăsați în interiorul cercului și trageți ca să-l mutați; raza se schimbă din cursorul de mai sus. Raza maximă: 10 km. Cercul gri punctat = limita datelor (10 km); cel albastru deschis = zona cu clădiri și branșamente (2 km).</div>
+    <button id="loc">📍 Mută cercul la locația mea</button>
+    <label><input type="checkbox" id="follow" />Urmărește-mă (cercul se mișcă odată cu mine)</label>
+    <div class="note" id="locst"></div></div>
+  <div class="grp"><div class="grp-title">Alt loc / zonă mai mare</div>
+    <button id="dl">⬇ Încarcă rețeaua pentru cercul de acum</button>
+    <div class="note" id="dlst">Descarcă străzile și clădirile din OpenStreetMap direct în browser (internet necesar) și generează rețeaua pentru zona cercului. Mutați cercul oriunde și alegeți raza (recomandat până la 4–5 km).</div></div>
+  <div class="grp"><div class="grp-title">Rețea stradală</div>
+    <label><input type="checkbox" data-g="0" checked /><span class="sw" style="background:#5a3512;height:5px"></span>colector menajer<span class="c" id="c0"></span></label>
+    <label><input type="checkbox" data-g="1" checked /><span class="sw" style="background:#c46a1a"></span>ramificație menajeră<span class="c" id="c1"></span></label>
+    <label><input type="checkbox" data-g="2" checked /><span class="sw" style="background:#e3a86a;height:2px"></span>conductă de stradă<span class="c" id="c2"></span></label>
+    <label><input type="checkbox" data-g="3" checked /><span class="sw" style="background:#1f6fb2"></span>colector pluvial<span class="c" id="c3"></span></label>
+    <label><input type="checkbox" data-g="4" checked /><span class="sw" style="background:#6aa6d8"></span>ramificație pluvială<span class="c" id="c4"></span></label></div>
+  <div class="grp"><div class="grp-title">Branșamente (casă → conductă)</div>
+    <label><input type="checkbox" data-g="5" checked /><span class="sw" style="background:#e8590c;height:3px"></span>branșament menajer<span class="c" id="c5"></span></label>
+    <label><input type="checkbox" data-g="6" checked /><span class="sw" style="background:#1098ad;height:3px"></span>branșament pluvial<span class="c" id="c6"></span></label>
+    <label><input type="checkbox" id="junc" checked />puncte de racord</label></div>
+  <div class="grp"><div class="grp-title">Fundal</div>
+    <label><input type="checkbox" id="bld" checked />Contururi clădiri</label>
+    <label><input type="checkbox" id="orto" checked />Ortofoto 2011</label>
+    <label><input type="checkbox" id="plan" />Plan topografic 1:2000</label></div>
+  <div class="stat" id="stat"></div>
+  <div class="warn"><b>Date sintetice.</b> Traseele urmează străzile și clădirile reale (OpenStreetMap), dar nu provin din evidența Apă-Canal. Nu folosiți pentru săpături sau proiectare.</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+let D = __DATA__;
+let C0 = D.c, DR = D.r;
+const KX = 111320 * Math.cos(C0[0] * Math.PI / 180), KY = 111320, RAD = Math.PI / 180;
+const mx = lon => (lon + 180) / 360, my = lat => { const s = Math.sin(lat * RAD); return .5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
+const $ = id => document.getElementById(id);
+
+const map = L.map('map', { center: C0, zoom: 14, maxZoom: 22, zoomSnap: 1 });
+const wms = (layers, o) => L.tileLayer.wms('https://geodata.gov.md/geoserver/wms', Object.assign({ layers, format: 'image/png', version: '1.1.1', attribution: 'AGCC / geodata.gov.md', maxZoom: 22 }, o));
+const orto = wms('orthophoto:chisinau_2011', { transparent: false }).addTo(map);
+const plan = wms('maps:Chisinau_2k', { transparent: true, opacity: .9 });
+const toggle = (id, layer) => $(id).addEventListener('change', e => e.target.checked ? layer.addTo(map) : map.removeLayer(layer));
+toggle('orto', orto); toggle('plan', plan);
+
+// ---- data ----
+const NAME = ['colector menajer', 'ramificație menajeră', 'conductă de stradă', 'colector pluvial', 'ramificație pluvială', 'branșament menajer', 'branșament pluvial'];
+const ST = [
+  ['#5a3512', 5, .95], ['#c46a1a', 2.8, .9], ['#e3a86a', 1.2, .8], ['#1f6fb2', 3.2, .9], ['#6aa6d8', 1.8, .85], ['#e8590c', 2.4, .95], ['#1098ad', 2.4, .95]];
+const mk = c => { const a = new Float64Array(c.length); for (let i = 0; i < c.length; i += 2) { a[i] = mx(c[i]); a[i + 1] = my(c[i + 1]); } return a; };
+let F, B, byRole, bLines;
+function setData(d) {
+  D = d;
+  F = d.f.map(f => ({ r: f[0], dep: f[1], dia: f[2], len: f[3], txt: f[4], b: f[6], m: mk(f[5]), c: f[5] }));
+  B = d.b.map(b => ({ t: b[0], txt: b[1], m: mk(b[2]), c: b[2] }));
+  const bbox = o => { const m = o.m; let a = 9, b = 9, c = -9, d = -9; for (let i = 0; i < m.length; i += 2) { if (m[i] < a) a = m[i]; if (m[i] > c) c = m[i]; if (m[i + 1] < b) b = m[i + 1]; if (m[i + 1] > d) d = m[i + 1]; } o.bb = [a, b, c, d]; };
+  F.forEach(bbox); B.forEach(bbox);
+  byRole = [[], [], [], [], [], [], []]; F.forEach(f => byRole[f.r].push(f));
+  bLines = {}; F.forEach(f => { if (f.b !== undefined) (bLines[f.b] = bLines[f.b] || []).push(f); });
+}
+setData(D);
+const vis = [1, 1, 1, 1, 1, 1, 1];
+
+// ---- selection circle ----
+const sel = { lat: C0[0], lon: C0[1], R: 600 };
+const dataRing = L.circle(C0, { radius: DR, color: '#777', weight: 1.5, dashArray: '3 6', fill: false, interactive: false }).addTo(map);
+const ring2 = L.circle(C0, { radius: D.r2 || 2000, color: '#5aa0d8', weight: 1.5, dashArray: '2 6', fill: false, interactive: false }).addTo(map);
+const ring = L.circle([sel.lat, sel.lon], { radius: sel.R, color: '#0b5cab', weight: 3, fillColor: '#0b5cab', fillOpacity: .06, interactive: false }).addTo(map);
+map.fitBounds(dataRing.getBounds(), { padding: [16, 16] });
+const rad = $('rad'); rad.max = 10000; rad.step = 50;
+function setSel(redo) {
+  ring.setLatLng([sel.lat, sel.lon]); ring.setRadius(sel.R);
+  rad.value = Math.min(sel.R, rad.max); $('radv').textContent = sel.R >= 1000 ? (sel.R / 1000).toFixed(2) + ' km' : Math.round(sel.R) + ' m';
+  redraw(); stats();
+}
+rad.addEventListener('input', () => { sel.R = +rad.value; setSel(true); });
+// drag the circle itself: press inside it and move (one finger / mouse); outside it the map pans as usual
+let lastMove = 0;
+(function () {
+  const c = map.getContainer(); let drag = null;
+  const ptr = ev => map.mouseEventToLatLng(ev.touches ? ev.touches[0] : ev);
+  const start = ev => {
+    if (allEl.checked || $('lock').checked || (ev.touches && ev.touches.length !== 1) || (ev.button !== undefined && ev.button !== 0)) return;
+    if (ev.target.closest && ev.target.closest('.panel,.tog,.leaflet-control')) return;
+    const ll = ptr(ev); if (map.distance(ll, [sel.lat, sel.lon]) > sel.R) return;
+    map.dragging.disable(); drag = { dLat: sel.lat - ll.lat, dLon: sel.lon - ll.lng, moved: false };
+  };
+  const move = ev => {
+    if (!drag) return; if (ev.touches && ev.touches.length > 1) return;
+    const ll = ptr(ev); sel.lat = ll.lat + drag.dLat; sel.lon = ll.lng + drag.dLon; drag.moved = true; setSel(false);
+    if (ev.cancelable) ev.preventDefault();
+  };
+  const end = () => { if (!drag) return; if (drag.moved) lastMove = Date.now(); drag = null; map.dragging.enable(); };
+  c.addEventListener('mousedown', start, true); c.addEventListener('touchstart', start, { capture: true, passive: true });
+  document.addEventListener('mousemove', move); document.addEventListener('touchmove', move, { passive: false });
+  ['mouseup', 'touchend', 'touchcancel'].forEach(n => document.addEventListener(n, end));
+})();
+const allEl = $('all');
+allEl.addEventListener('change', () => { [ring].forEach(l => allEl.checked ? map.removeLayer(l) : l.addTo(map)); redraw(); stats(); });
+const DATA_C = [C0[0], C0[1]], me = { dot: null, acc: null, w: null };
+function showMe(p, move) {
+  const ll = [p.coords.latitude, p.coords.longitude], ac = p.coords.accuracy;
+  if (!me.dot) {
+    me.acc = L.circle(ll, { radius: ac, color: '#1a73e8', weight: 1, fillColor: '#1a73e8', fillOpacity: .12, interactive: false }).addTo(map);
+    me.dot = L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1, interactive: false }).addTo(map);
+  }
+  me.dot.setLatLng(ll); me.acc.setLatLng(ll).setRadius(ac);
+  const d = map.distance(ll, DATA_C);
+  $('locst').textContent = `Locația ta: ±${Math.round(ac)} m` + (d > D.r ? ` · în afara datelor (${(d / 1000).toFixed(1)} km de Tekwill) — mutați cercul pe zonă și folosiți „Încarcă rețeaua”` : '');
+  if (move) { sel.lat = ll[0]; sel.lon = ll[1]; setSel(true); }
+  return ll;
+}
+function stopMe() { if (me.w !== null) { navigator.geolocation.clearWatch(me.w); me.w = null; } }
+$('loc').onclick = () => {
+  const st = $('locst');
+  if (!navigator.geolocation) { st.textContent = 'Geolocalizare indisponibilă în acest browser.'; return; }
+  stopMe(); let best = 1e9, first = true; const t0 = Date.now();
+  st.textContent = 'Caut locația… (permiteți accesul când browserul întreabă)' + (window.isSecureContext ? '' : ' Atenție: pe file:// sau http://IP telefonul poate bloca locația; folosiți https:// sau localhost.');
+  me.w = navigator.geolocation.watchPosition(p => {
+    const follow = $('follow').checked, better = p.coords.accuracy < best;
+    if (better) best = p.coords.accuracy;
+    const ll = showMe(p, first || follow || better);
+    if (first) { first = false; map.setView(ll, Math.max(map.getZoom(), 15)); }
+    else if (follow) map.panTo(ll);
+    if (!follow && (p.coords.accuracy <= 30 || Date.now() - t0 > 15000)) stopMe();
+  }, e => {
+    stopMe();
+    st.textContent = e.code === 1 ? 'Acces la locație refuzat. Permiteți locația pentru acest site în setările browserului.' :
+      e.code === 2 ? 'Locația nu poate fi determinată (activați GPS-ul / ieșiți din clădire).' : e.code === 3 ? 'Timp expirat la căutarea locației. Încercați din nou.' : 'Eroare locație: ' + e.message;
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+};
+$('follow').addEventListener('change', () => { if (!$('follow').checked) stopMe(); else $('loc').click(); });
+
+// ---- canvas renderer (clipped to the circle) ----
+const cv = L.DomUtil.create('canvas', 'cvl leaflet-zoom-hide'); map.getPanes().overlayPane.appendChild(cv);
+const ctx = cv.getContext('2d'); let pend = false;
+const redraw = () => { if (!pend) { pend = true; requestAnimationFrame(() => { pend = false; draw(); }); } };
+map.on('moveend zoomend resize', redraw);
+function draw() {
+  const s = map.getSize(), w = s.x * 1.5, h = s.y * 1.5, ox = -s.x * .25, oy = -s.y * .25, dpr = window.devicePixelRatio || 1;
+  L.DomUtil.setPosition(cv, map.containerPointToLayerPoint([ox, oy]));
+  cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const S = 256 * Math.pow(2, map.getZoom()), tl = map.containerPointToLatLng([ox, oy]), X0 = mx(tl.lng) * S, Y0 = my(tl.lat) * S;
+  if (!allEl.checked) {
+    const rp = sel.R / (40075016.686 * Math.cos(sel.lat * RAD) / S);
+    ctx.beginPath(); ctx.arc(mx(sel.lon) * S - X0, my(sel.lat) * S - Y0, rp, 0, 6.2832); ctx.clip();
+  }
+  let rx0 = X0 / S, rx1 = (X0 + w) / S, ry0 = Y0 / S, ry1 = (Y0 + h) / S;
+  if (!allEl.checked) { const cx = mx(sel.lon), cy = my(sel.lat), rm = sel.R / (40075016.686 * Math.cos(sel.lat * RAD)); rx0 = Math.max(rx0, cx - rm); rx1 = Math.min(rx1, cx + rm); ry0 = Math.max(ry0, cy - rm); ry1 = Math.min(ry1, cy + rm); }
+  const keep = o => o.bb[0] <= rx1 && o.bb[2] >= rx0 && o.bb[1] <= ry1 && o.bb[3] >= ry0;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if ($('bld').checked) {
+    ctx.beginPath();
+    for (const b of B) { if (!keep(b)) continue; const m = b.m; ctx.moveTo(m[0] * S - X0, m[1] * S - Y0); for (let i = 2; i < m.length; i += 2) ctx.lineTo(m[i] * S - X0, m[i + 1] * S - Y0); ctx.closePath(); }
+    ctx.fillStyle = 'rgba(255,224,102,.45)'; ctx.fill(); ctx.strokeStyle = '#333'; ctx.lineWidth = .8; ctx.stroke();
+  }
+  for (const r of [2, 1, 0, 4, 3, 5, 6]) {
+    if (!vis[r]) continue;
+    ctx.beginPath();
+    for (const f of byRole[r]) { if (!keep(f)) continue; const m = f.m; ctx.moveTo(m[0] * S - X0, m[1] * S - Y0); for (let i = 2; i < m.length; i += 2) ctx.lineTo(m[i] * S - X0, m[i + 1] * S - Y0); }
+    ctx.strokeStyle = ST[r][0]; ctx.lineWidth = ST[r][1]; ctx.globalAlpha = ST[r][2]; ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  if ($('junc').checked) for (const r of [5, 6]) {
+    if (!vis[r]) continue;
+    ctx.beginPath();
+    for (const f of byRole[r]) { if (!keep(f)) continue; const x = f.m[2] * S - X0, y = f.m[3] * S - Y0; ctx.moveTo(x + 3, y); ctx.arc(x, y, 3, 0, 6.2832); }
+    ctx.fillStyle = ST[r][0]; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = .9; ctx.stroke();
+  }
+}
+
+// ---- stats inside the circle ----
+const inC = (lon, lat) => allEl.checked || Math.hypot((lon - sel.lon) * KY * Math.cos(sel.lat * RAD), (lat - sel.lat) * KY) <= sel.R;
+let st = null;
+function stats() { clearTimeout(st); st = setTimeout(() => {
+  const n = Array(7).fill(0); let m = 0, k = 0;
+  for (const f of F) { const c = f.c; if (inC(c[0], c[1]) || inC(c[c.length - 2], c[c.length - 1])) { n[f.r]++; m += f.len; k++; } }
+  n.forEach((v, r) => $('c' + r).textContent = v.toLocaleString('ro-RO'));
+  let nb = 0; for (const b of B) if (inC(b.c[0], b.c[1])) nb++;
+  $('stat').textContent = `${k.toLocaleString('ro-RO')} tronsoane · ${(m / 1000).toFixed(1)} km conductă · ${nb.toLocaleString('ro-RO')} clădiri în zonă`;
+}, 120); }
+
+// ---- tap to inspect ----
+map.on('click', e => {
+  if (Date.now() - lastMove < 400) return;
+  if (!allEl.checked && map.distance([sel.lat, sel.lon], e.latlng) > sel.R) return;
+  const S = 256 * Math.pow(2, map.getZoom()), o = map.containerPointToLatLng([0, 0]), X0 = mx(o.lng) * S, Y0 = my(o.lat) * S, p = e.containerPoint;
+  let best = null, bd = 9;
+  for (const f of F) {
+    if (!vis[f.r] || f.r === 2) continue; const m = f.m, q = 14 / S, ux = mx(e.latlng.lng), uy = my(e.latlng.lat);
+    if (f.bb[0] - q > ux || f.bb[2] + q < ux || f.bb[1] - q > uy || f.bb[3] + q < uy) continue;
+    for (let i = 0; i < m.length - 2; i += 2) {
+      const ax = m[i] * S - X0, ay = m[i + 1] * S - Y0, bx = m[i + 2] * S - X0, by = m[i + 3] * S - Y0, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / l2)) : 0, d = Math.hypot(ax + t * dx - p.x, ay + t * dy - p.y);
+      if (d < bd) { bd = d; best = f; }
+    }
+  }
+  if (best) return L.popup().setLatLng(e.latlng).setContent(`<b>${NAME[best.r]}</b><br>Ø${best.dia} mm · adâncime ~${best.dep} m<br>lungime ${best.len} m${best.txt ? '<br><i>' + best.txt + '</i>' : ''}<br><small style="color:#a35">date sintetice</small>`).openOn(map);
+  B.forEach((b, i) => {
+    let ins = false; const c = b.c;
+    for (let a = 0, j = c.length - 2; a < c.length; j = a, a += 2) if ((c[a + 1] > e.latlng.lat) !== (c[j + 1] > e.latlng.lat) && e.latlng.lng < (c[j] - c[a]) * (e.latlng.lat - c[a + 1]) / (c[j + 1] - c[a + 1]) + c[a]) ins = !ins;
+    if (!ins) return; const ls = bLines[i] || [];
+    L.popup().setLatLng(e.latlng).setContent(`<b>${b.txt || 'Clădire'}</b><br>${b.t}<br>${ls.filter(l => l.r === 5).length} branșament(e) menajer, ${ls.filter(l => l.r === 6).length} pluvial` +
+      ls.map(l => `<br>· ${NAME[l.r]} Ø${l.dia} mm, ${l.len} m`).join('')).openOn(map);
+  });
+});
+
+document.querySelectorAll('input[data-g]').forEach(cb => cb.addEventListener('change', () => { vis[+cb.dataset.g] = cb.checked ? 1 : 0; redraw(); }));
+['junc', 'bld'].forEach(id => $(id).addEventListener('change', redraw));
+/*GEN-START*/
+function gen(els, lat0, lon0, R) {
+  const kx = 111320 * Math.cos(lat0 * RAD), ky = 111320, M = 'SYNTH';
+  const loc = g => [(g.lon - lon0) * kx, (g.lat - lat0) * ky];
+  const flat = pts => { const o = []; for (const p of pts) o.push(+(lon0 + p[0] / kx).toFixed(6), +(lat0 + p[1] / ky).toFixed(6)); return o; };
+  let seed = 911; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const pick = a => a[Math.floor(rnd() * a.length)], rr = (a, b) => +(a + rnd() * (b - a)).toFixed(2);
+  const len = p => { let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; };
+  const split = (p, max) => { const res = []; let cur = [p[0]], acc = 0;
+    for (let i = 1; i < p.length; i++) { let a = cur[cur.length - 1]; const b = p[i]; let d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      while (acc + d > max) { const t = (max - acc) / d, q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; cur.push(q); res.push(cur); cur = [q]; a = q; d = Math.hypot(b[0] - a[0], b[1] - a[1]); acc = 0; }
+      cur.push(b); acc += d; }
+    if (cur.length > 1 && acc > 1) res.push(cur); return res; };
+  const offs = (p, m) => p.map((q, i) => { let nx = 0, ny = 0;
+    for (const [a, b] of [[p[i - 1], q], [q, p[i + 1]]]) { if (!a || !b) continue; const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; nx += dy / l; ny += -dx / l; }
+    const l = Math.hypot(nx, ny) || 1; return [q[0] + nx / l * m, q[1] + ny / l * m]; });
+  const CLS = { trunk: 0, primary: 0, secondary: 0, tertiary: 1, unclassified: 1, residential: 1, living_street: 1, pedestrian: 2, service: 2, track: 2 };
+  const SP = [{ d: [400, 500, 600], z: [2.6, 3.6] }, { d: [200, 250, 315], z: [1.6, 2.4] }, { d: [150, 160, 200], z: [1.1, 1.8] }, { d: [300, 400, 500], z: [1, 1.8] }, { d: [200, 250, 300], z: [.9, 1.5] }];
+  const f = [], pipes = [], CELL = 60, gS = new Map(), gT = new Map();
+  const reg = (g, a, b, pi) => { const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+    for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(y0 / CELL); j <= Math.floor(y1 / CELL); j++) { const k = i + ',' + j; if (!g.has(k)) g.set(k, []); g.get(k).push([a, b, pi]); } };
+  const addPipe = (r, pts, name) => { const s = SP[r], dep = rr(s.z[0], s.z[1]); pipes.push({ dep });
+    f.push([r, dep, pick(s.d), +len(pts).toFixed(1), name || '', flat(pts)]);
+    for (let i = 1; i < pts.length; i++) reg(r < 3 ? gS : gT, pts[i - 1], pts[i], pipes.length - 1); };
+  const ways = els.filter(e => e.geometry && e.tags);
+  for (const w of ways) { const c = CLS[w.tags.highway]; if (c === undefined || w.geometry.length < 2) continue;
+    const pts = w.geometry.map(loc); if (len(pts) < 6) continue;
+    for (const pc of split(pts, 28 + Math.round(rnd() * 26))) if (len(pc) >= 4) addPipe(c, pc, c < 2 ? w.tags.name : '');
+    if (c < 2 && len(pts) >= 25) for (const pc of split(offs(pts, 3.5 + rnd() * 2), 34 + Math.round(rnd() * 22))) if (len(pc) >= 4) addPipe(c + 3, pc, w.tags.name); }
+  const snap = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0; return [a[0] + t * dx, a[1] + t * dy]; };
+  const near = (p, g, maxd, ex) => { let best = null; const r = Math.floor(maxd / CELL) + 1, cx = Math.floor(p[0] / CELL), cy = Math.floor(p[1] / CELL);
+    for (let i = cx - r; i <= cx + r; i++) for (let j = cy - r; j <= cy + r; j++) for (const [a, b, pi] of g.get(i + ',' + j) || []) { if (ex && ex.has(pi)) continue;
+      const q = snap(p, a, b), d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d > maxd) continue; const s = d * pipes[pi].w; if (!best || s < best[0]) best = [s, d, q, pi]; }
+    return best; };
+  // weights: prefer bigger pipes
+  const W = [.6, .8, 1, .8, 1]; let pi0 = 0; for (const x of f) pipes[pi0++].w = W[x[0]];
+  const SKIP = new Set(['garage', 'garages', 'shed', 'roof', 'carport', 'greenhouse', 'hut', 'kiosk', 'tent', 'container', 'ruins', 'construction']);
+  const bl = [], b = [];
+  for (const w of ways) { const t = w.tags; if (!t.building || SKIP.has(t.building) || w.geometry.length < 3) continue;
+    const poly = w.geometry.map(loc); const p0 = poly[0], pn = poly[poly.length - 1]; if (p0[0] !== pn[0] || p0[1] !== pn[1]) poly.push(p0);
+    let a = 0; for (let i = 0; i < poly.length - 1; i++) a += poly[i][0] * poly[i + 1][1] - poly[i + 1][0] * poly[i][1];
+    const n = poly.length - 1, c = [poly.slice(0, n).reduce((s, p) => s + p[0], 0) / n, poly.slice(0, n).reduce((s, p) => s + p[1], 0) / n];
+    if (Math.hypot(c[0], c[1]) > R + 60) continue;
+    bl.push({ poly, c, area: Math.abs(a) / 2, addr: [t['addr:street'], t['addr:housenumber']].filter(Boolean).join(' ') });
+    b.push([t.building, bl[bl.length - 1].addr || t.name || '', flat(poly)]); }
+  const bnd = (poly, T) => { let best = null; for (let k = 0; k < poly.length - 1; k++) { const q = snap(T, poly[k], poly[k + 1]), d = Math.hypot(q[0] - T[0], q[1] - T[1]);
+      if (!best || d < best[0]) { const tx = poly[k + 1][0] - poly[k][0], ty = poly[k + 1][1] - poly[k][1], l = Math.hypot(tx, ty) || 1; best = [d, q, [tx / l, ty / l], k]; } } return best; };
+  const svc = (r, bi, S, T, pi, big) => { const ln = Math.hypot(T[0] - S[0], T[1] - S[1]); if (ln < .8) return;
+    f.push([r, Math.min(rr(.8, 1.4), +(pipes[pi].dep - .1).toFixed(2)), r === 5 ? pick(big ? [160, 200] : [110, 125]) : pick(big ? [200, 250] : [160, 200]), +ln.toFixed(1), bl[bi].addr, flat([S, T]), bi]); };
+  bl.forEach((B2, bi) => { let n1 = near(B2.c, gS, 160); if (!n1) return; const big = B2.area > 600;
+    const [, S, tan, k] = bnd(B2.poly, n1[2]); n1 = near(S, gS, 160) || n1; svc(5, bi, S, n1[2], n1[3], big);
+    const S2 = [S[0] + tan[0] * 1.6, S[1] + tan[1] * 1.6], s1 = near(S2, gT, 90); if (s1) svc(6, bi, S2, s1[2], s1[3], B2.area > 1000);
+    if (big) { const n2 = near(B2.c, gS, 120, new Set([n1[3]])); let S3, n3;
+      if (n2) { S3 = bnd(B2.poly, n2[2])[1]; n3 = near(S3, gS, 120, new Set([n1[3]])) || n2; }
+      else { const P = B2.poly; let e = -1, bl2 = -1; for (let j = 0; j < P.length - 1; j++) { const l = Math.hypot(P[j + 1][0] - P[j][0], P[j + 1][1] - P[j][1]); if (j !== k && l > bl2) { bl2 = l; e = j; } }
+        S3 = [(P[e][0] + P[e + 1][0]) / 2, (P[e][1] + P[e + 1][1]) / 2]; n3 = near(S3, gS, 160); }
+      if (n3 && Math.hypot(S3[0] - S[0], S3[1] - S[1]) > 3) svc(5, bi, S3, n3[2], n3[3], true); }
+    if (B2.area > 1000 && s1) { const S4 = bnd(B2.poly, [B2.c[0] * 2 - s1[2][0], B2.c[1] * 2 - s1[2][1]])[1], s4 = near(S4, gT, 90);
+      if (s4 && Math.hypot(S4[0] - S2[0], S4[1] - S2[1]) > 3) svc(6, bi, S4, s4[2], s4[3], true); } });
+  return { f, b, r: R, c: [lat0, lon0] };
+}
+/*GEN-END*/
+
+// replaces the network inside the circle with the generated one (with buildings and service lines); the rest of the city stays
+function mergeData(base, g, lat0, lon0, R) {
+  const kx = 111320 * Math.cos(lat0 * RAD), ky = 111320;
+  const anyIn = c => { for (let i = 0; i < c.length; i += 2) if (Math.hypot((c[i] - lon0) * kx, (c[i + 1] - lat0) * ky) <= R + 60) return true; return false; };
+  const bK = [], bm = new Map(); base.b.forEach((b, i) => { if (!anyIn(b[2])) { bm.set(i, bK.length); bK.push(b); } });
+  const fK = [];
+  for (const f of base.f) { if (f[6] !== undefined) { if (!bm.has(f[6])) continue; const h = f.slice(); h[6] = bm.get(f[6]); fK.push(h); } else if (!anyIn(f[5])) fK.push(f); }
+  const off = bK.length, gf = g.f.map(f => { if (f[6] === undefined) return f; const h = f.slice(); h[6] += off; return h; });
+  return { f: fK.concat(gf), b: bK.concat(g.b), r: base.r, r2: base.r2, c: base.c };
+}
+
+// ---- download from OpenStreetMap (Overpass) for the current circle ----
+$('dl').onclick = async () => {
+  const R = Math.round(sel.R), lat = sel.lat, lon = sel.lon, st = $('dlst'), btn = $('dl');
+  if (R > 6000 && !confirm('Rază mare (' + R + ' m): descărcarea și desenarea pot dura mult sau pot bloca telefonul. Continuați?')) return;
+  const around = `(around:${R},${lat.toFixed(6)},${lon.toFixed(6)})`;
+  const q = `[out:json][timeout:180];(way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|pedestrian|track)$"]${around};way["building"]${around};);out geom;`;
+  btn.disabled = true; st.textContent = 'Se descarcă din OpenStreetMap… (poate dura 10–60 s)';
+  let els = null;
+  for (const ep of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter']) {
+    try { const r = await fetch(ep, { method: 'POST', body: 'data=' + encodeURIComponent(q) }); if (!r.ok) continue; els = (await r.json()).elements; if (els) break; } catch (e) {}
+  }
+  if (!els) { st.textContent = 'Descărcarea a eșuat (server ocupat sau fără internet). Încercați din nou sau micșorați raza.'; btn.disabled = false; return; }
+  st.textContent = `Se generează rețeaua din ${els.length.toLocaleString('ro-RO')} elemente…`;
+  await new Promise(r => setTimeout(r, 30));
+  try {
+    setData(mergeData(D, gen(els, lat, lon, R), lat, lon, R));
+    redraw(); stats(); st.textContent = `Gata: zona de ${R} m a fost redesenată cu ${B.length.toLocaleString('ro-RO')} clădiri și branșamente. Restul orașului a rămas. Date sintetice.`;
+  } catch (e) { st.textContent = 'Eroare la generare: ' + e.message; }
+  btn.disabled = false;
+};
+
+const panel = $('panel'), tog = $('tog');
+const setMenu = show => { panel.classList.toggle('hide', !show); tog.textContent = show ? '✕ Ascunde meniul' : '☰ Meniu'; };
+tog.addEventListener('click', () => setMenu(panel.classList.contains('hide')));
+setMenu(innerWidth > 700);
+setSel(true);
+</script>
+</body>
+</html>
