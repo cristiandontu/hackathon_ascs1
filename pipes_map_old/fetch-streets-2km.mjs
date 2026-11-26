@@ -1,7 +1,7 @@
 // Fetch OSM highways + buildings within 2 km of UTM campus (blocurile 3, 5, 6).
 import { writeFileSync } from "node:fs";
 
-const CENTER = { lat: 47.0465, lon: 28.8559 };
+const CENTER = { lat: 47.062171, lon: 28.868165 };
 const RADIUS = 2000;
 const OUT = "streets-2km.json";
 

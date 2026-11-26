@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>AR Pipes — Chișinău (10 km)</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #101418; font-family: system-ui, sans-serif; color: #fff; }
+  #video, #canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+  #video { object-fit: cover; z-index: 0; }
+  #canvas { z-index: 1; touch-action: none; }
+  .bar { position: fixed; left: 8px; right: 8px; z-index: 5; background: rgba(0,0,0,.58); backdrop-filter: blur(6px); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; line-height: 1.4; }
+  #top { top: calc(env(safe-area-inset-top, 0px) + 8px); }
+  #bot { bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); }
+  #near { font-weight: 600; font-size: 13.5px; }
+  #status { opacity: .85; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 4px 0; }
+  .btn { background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.4); padding: 8px 12px; border-radius: 8px; font: inherit; cursor: pointer; }
+  .btn.main { background: #c46a1a; border-color: #c46a1a; font-weight: 600; }
+  .chip { padding: 5px 10px; border-radius: 99px; border: 1px solid rgba(255,255,255,.5); cursor: pointer; user-select: none; }
+  .chip.on { background: rgba(255,255,255,.92); color: #111; }
+  #set { display: none; }
+  #set label { display: flex; gap: 8px; align-items: center; margin: 5px 0; }
+  #set input { flex: 1; } #set .v { width: 48px; text-align: right; }
+  .sw { display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 3px; vertical-align: middle; }
+  .warn { color: #ffd27a; font-size: 11px; margin-top: 4px; }
+</style>
+</head>
+<body>
+<video id="video" playsinline autoplay muted></video>
+<canvas id="canvas"></canvas>
+
+<div class="bar" id="top">
+  <div id="near">Apasă „Start AR”</div>
+  <div id="status">Rețeaua de canalizare (date sintetice) · 10 km în jurul Tekwill</div>
+  <div class="row">
+    <button class="btn main" id="startBtn">Start AR</button>
+    <button class="btn" id="mapBtn">Hartă</button>
+    <button class="btn" id="setBtn">⚙</button>
+  </div>
+  <div class="warn">Date sintetice. GPS ±3–10 m, busolă ±10–20°. Nu folosiți pentru săpături.</div>
+</div>
+
+<div class="bar" id="bot">
+  <div class="row" id="chips"></div>
+  <div id="set">
+    <label>Rază vizibilă <input type="range" id="rng" min="30" max="300" step="10" value="100"><span class="v" id="rngv"></span></label>
+    <label>Adâncime × <input type="range" id="dep" min="0.5" max="20" step="0.5" value="10"><span class="v" id="depv"></span></label>
+    <label>Grosime × <input type="range" id="wid" min="0.5" max="6" step="0.5" value="2.5"><span class="v" id="widv"></span></label>
+    <label>Înălțime ochi <input type="range" id="eye" min="10" max="20" step="1" value="15"><span class="v" id="eyev"></span></label>
+    <label>FOV cameră <input type="range" id="fov" min="40" max="95" value="65"><span class="v" id="fovv"></span></label>
+    <label>Corecție busolă <input type="range" id="trim" min="-180" max="180" value="0"><span class="v" id="trimv"></span></label>
+    <label>Prag mișcare <input type="range" id="thr" min="10" max="200" step="10" value="60"><span class="v" id="thrv"></span></label>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+
+const DEG = Math.PI / 180, $ = id => document.getElementById(id);
+const MAP_FILE = 'utm-sewer-911-10km-v4.html';
+
+// role index = index used in the tile files
+const ROLE = [
+  { name: 'colector menajer',      color: 0xff9a3c, w: .30, grp: 'sanitary' },
+  { name: 'ramificație menajeră',  color: 0xffc27a, w: .18, grp: 'sanitary' },
+  { name: 'conductă de stradă',    color: 0xf0d9b5, w: .10, grp: 'sanitary' },
+  { name: 'colector pluvial',      color: 0x3ea6ff, w: .26, grp: 'storm' },
+  { name: 'ramificație pluvială',  color: 0x8cc8ff, w: .15, grp: 'storm' },
+  { name: 'branșament menajer',    color: 0xff6a1a, w: .09, grp: 'service' },
+  { name: 'branșament pluvial',    color: 0x22d3ee, w: .09, grp: 'service' },
+];
+const GROUPS = { sanitary: 'Canalizare menajeră', storm: 'Canalizare pluvială', service: 'Branșamente', buildings: 'Clădiri' };
+const show = { sanitary: true, storm: true, service: true, buildings: true };
+
+// ---------- state ----------
+let IDX = null, KX = 1, KY = 111320;
+const tileState = new Map();                 // key -> 'loading' | 'done'
+const pipes = new Map(), blds = new Map();   // id -> feature (loaded tiles overlap, so de-duplicate by id)
+const user = { x: 0, y: 0, acc: 0, has: false };     // local metres east / north of the map centre
+const view = { ox: 0, oy: 0 };                        // the scene is built around this point
+const ori = { a: 0, b: 90, g: 0 };
+let demo = false, absOK = false, trackPos = null, gpsWatch = null, gpsFallbackTimer = null, resumeGps = false, started = false;
+
+const setStatus = s => $('status').textContent = s;
+const toLocal = (lat, lon) => [(lon - IDX.lon0) * KX, (lat - IDX.lat0) * KY];
+
+// ---------- three.js ----------
+const renderer = new THREE.WebGLRenderer({ canvas: $('canvas'), alpha: true, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 1000);
+const groupObj = {}; for (const k of Object.keys(GROUPS)) { groupObj[k] = new THREE.Group(); scene.add(groupObj[k]); }
+const mats = [];
+// Faint ground reference so it is clear where "ground level" (y = 0) is.
+const groundGrid = new THREE.GridHelper(2000, 40, 0x444444, 0x222222);
+groundGrid.position.y = 0;
+groundGrid.material.opacity = 0.25;
+groundGrid.material.transparent = true;
+scene.add(groundGrid);
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  const fov = +$('fov').value, aspect = w / h;
+  // the slider is the FOV along the long side of the screen (= long side of the camera sensor)
+  camera.fov = w >= h ? 2 * Math.atan(Math.tan(fov * DEG / 2) / aspect) / DEG : fov;
+  camera.aspect = aspect; camera.updateProjectionMatrix();
+  for (const m of mats) m.resolution.set(w, h);
+}
+addEventListener('resize', resize);
+
+// ---------- data tiles ----------
+async function loadIndex() {
+  const r = await fetch('tiles/index.json'); IDX = await r.json();
+  KX = 111320 * Math.cos(IDX.lat0 * DEG); IDX.set = new Set(IDX.tiles);
+  setStatus(`Hartă încărcată: ${IDX.pipes.toLocaleString('ro-RO')} conducte, ${IDX.buildings.toLocaleString('ro-RO')} clădiri · apasă Start AR`);
+}
+async function ensureTiles() {
+  if (!IDX || !user.has) return;
+  const R = +$('rng').value + 60, c = IDX.cell; let fresh = false; const jobs = [];
+  for (let ix = Math.floor((user.x - R) / c); ix <= Math.floor((user.x + R) / c); ix++)
+    for (let iy = Math.floor((user.y - R) / c); iy <= Math.floor((user.y + R) / c); iy++) {
+      const key = ix + '_' + iy;
+      if (!IDX.set.has(key) || tileState.has(key)) continue;
+      tileState.set(key, 'loading');
+      jobs.push(fetch('tiles/' + key + '.json').then(r => r.json()).then(t => {
+        for (const p of t.p) if (!pipes.has(p[0])) pipes.set(p[0], mkFeat(p[0], p[1], p[2], p[3], p[4]));
+        for (const b of t.b) if (!blds.has(b[0])) blds.set(b[0], mkFeat(b[0], -1, 0, 0, b[1]));
+        tileState.set(key, 'done'); fresh = true;
+      }).catch(() => tileState.delete(key)));
+    }
+  if (jobs.length) { await Promise.all(jobs); if (fresh) rebuild(); }
+}
+function mkFeat(id, r, dep, dia, dm) {
+  const c = new Float32Array(dm.length); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let i = 0; i < dm.length; i += 2) {
+    const x = dm[i] / 10, y = dm[i + 1] / 10; c[i] = x; c[i + 1] = y;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  return { id, r, dep, dia, c, bb: [x0, y0, x1, y1] };
+}
+
+// ---------- scene (rebuilt only when the data, the settings or ~30 m of movement change) ----------
+function disposeGroups() {
+  for (const g of Object.values(groupObj)) while (g.children.length) { const o = g.children[0]; g.remove(o); o.geometry.dispose(); o.material.dispose(); }
+  mats.length = 0;
+}
+function rebuild() {
+  if (!user.has) return;
+  view.ox = user.x; view.oy = user.y; disposeGroups();
+  const D = +$('rng').value + 35, depS = +$('dep').value, wid = +$('wid').value, ox = view.ox, oy = view.oy;
+  const buf = ROLE.map(() => []), bb = [];
+  const near = (f) => !(f.bb[0] - D > ox || f.bb[2] + D < ox || f.bb[1] - D > oy || f.bb[3] + D < oy);
+  const segNear = (ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((ox - ax) * dx + (oy - ay) * dy) / l2)) : 0; return Math.hypot(ax + t * dx - ox, ay + t * dy - oy) <= D; };
+  for (const f of pipes.values()) {
+    if (!show[ROLE[f.r].grp] || !near(f)) continue;
+    const c = f.c, y = -(f.dep * depS + 3), out = buf[f.r];
+    for (let i = 0; i < c.length - 2; i += 2) if (segNear(c[i], c[i + 1], c[i + 2], c[i + 3])) out.push(c[i] - ox, y, -(c[i + 1] - oy), c[i + 2] - ox, y, -(c[i + 3] - oy));
+  }
+  if (show.buildings) for (const f of blds.values()) {
+    if (!near(f)) continue; const c = f.c;
+    for (let i = 0; i < c.length - 2; i += 2) if (segNear(c[i], c[i + 1], c[i + 2], c[i + 3])) bb.push(c[i] - ox, .03, -(c[i + 1] - oy), c[i + 2] - ox, .03, -(c[i + 3] - oy));
+  }
+  const add = (grp, positions, color, lw, world) => {
+    if (!positions.length) return;
+    const g = new LineSegmentsGeometry(); g.setPositions(positions);
+    const m = new LineMaterial({ color, linewidth: lw, worldUnits: world, transparent: true, opacity: .95 });
+    m.resolution.set(innerWidth, innerHeight); mats.push(m); groupObj[grp].add(new LineSegments2(g, m));
+  };
+  ROLE.forEach((r, i) => add(r.grp, buf[i], r.color, r.w * wid, true));
+  add('buildings', bb, 0xffe066, 1.5, false);
+}
+
+// ---------- orientation (absolute compass heading) ----------
+const euler = new THREE.Euler(), q1 = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), zee = new THREE.Vector3(0, 0, 1), q0 = new THREE.Quaternion(), qT = new THREE.Quaternion();
+const screenAngle = () => (((screen.orientation && screen.orientation.angle) || window.orientation || 0) + 360) % 360;
+function updateCamera() {
+  const t = +$('trim').value;
+  euler.set(ori.b * DEG, (ori.a - t) * DEG, -ori.g * DEG, 'YXZ');       // north = -Z, east = +X, up = +Y
+  qT.setFromEuler(euler); qT.multiply(q1); qT.multiply(q0.setFromAxisAngle(zee, -screenAngle() * DEG));
+  camera.quaternion.slerp(qT, .35);                                       // smooth the sensor jitter
+  camera.position.set(0, +$('eye').value / 10, 0);
+}
+function onOrient(e) {
+  if (demo) return;
+  if (e.type === 'deviceorientationabsolute') { if (e.alpha == null) return; absOK = true; ori.a = e.alpha; ori.b = e.beta; ori.g = e.gamma; }
+  else if (e.webkitCompassHeading != null) { absOK = true; ori.a = 360 - e.webkitCompassHeading; ori.b = e.beta; ori.g = e.gamma; }   // iOS
+  else if (!absOK && e.alpha != null) { ori.a = e.alpha; ori.b = e.beta; ori.g = e.gamma; }                                             // relative: use the compass trim
+}
+async function enableMotion() {
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      if ((await DeviceOrientationEvent.requestPermission()) !== 'granted') { setStatus('Acces la senzorii de mișcare refuzat.'); return false; }
+    }
+    addEventListener('deviceorientationabsolute', onOrient, true); addEventListener('deviceorientation', onOrient, true); return true;
+  } catch (e) { setStatus('Eroare senzori: ' + e.message); return false; }
+}
+
+// ---------- camera + GPS ----------
+async function startCamera() {
+  try {
+    $('video').srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    await $('video').play(); return true;
+  } catch (e) { setStatus('Camera indisponibilă (' + e.message + ') — continui fără imagine.'); return false; }
+}
+function onFix(p) {
+  const [x, y] = toLocal(p.coords.latitude, p.coords.longitude), acc = p.coords.accuracy || 20;
+  if (!user.has) { user.x = x; user.y = y; user.has = true; }
+  else { const a = Math.min(.6, 15 / Math.max(acc, 15)); user.x += (x - user.x) * a; user.y += (y - user.y) * a; }   // weaker fix = smoother
+  user.acc = acc;
+  const out = Math.hypot(user.x, user.y) - IDX.radius;
+  setStatus(out > 300 ? `Ești în afara zonei cartografiate (${(Math.hypot(user.x, user.y) / 1000).toFixed(1)} km de Tekwill).` :
+    `GPS ±${Math.round(acc)} m` + (acc > 20 ? ' — precizie slabă, conductele pot fi deplasate' : ''));
+  ensureTiles();
+  if (Math.hypot(user.x - view.ox, user.y - view.oy) > +$('thr').value) rebuild();
+}
+function startGPS() {
+  if (gpsWatch !== null || demo) return;
+  if (!navigator.geolocation) { setStatus('Geolocalizare indisponibilă.'); return; }
+  setStatus('Se caută poziția GPS (poate dura ~20s)…');
+  let highAcc = true;
+  let gpsGotFix = false;
+  gpsFallbackTimer = setTimeout(() => {
+    if (gpsGotFix) return;
+    // No GPS fix: unblock the view using Tekwill center so tiles load and the user can look around
+    user.x = 0; user.y = 0; user.has = true; user.acc = 999;
+    ensureTiles(); rebuild();
+    setStatus('GPS indisponibil — afișez zona Tekwill. Verifică setările de locație sau folosește Demo.');
+  }, 12000);
+  const onError = (e) => {
+    if (e.code === 1) { clearTimeout(gpsFallbackTimer); setStatus('Acces la locație refuzat — permite-l din iconița 🔒 de lângă adresă.'); return; }
+    if (highAcc && e.code === 3) { // timeout: retry once with lower accuracy (Wi-Fi/cell)
+      highAcc = false;
+      if (gpsWatch !== null) { navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; }
+      setStatus('GPS precis indisponibil — încerc localizare aproximativă…');
+      gpsWatch = navigator.geolocation.watchPosition((p) => { gpsGotFix = true; clearTimeout(gpsFallbackTimer); onFix(p); }, onError, { enableHighAccuracy: false, maximumAge: 10000, timeout: 20000 });
+      return;
+    }
+    clearTimeout(gpsFallbackTimer);
+    setStatus('Eroare GPS: ' + e.message + (e.code ? ' (code ' + e.code + ')' : ''));
+  };
+  gpsWatch = navigator.geolocation.watchPosition((p) => { gpsGotFix = true; clearTimeout(gpsFallbackTimer); onFix(p); }, onError, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+}
+function stopGPS() { if (gpsWatch !== null) { navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; } if (gpsFallbackTimer) { clearTimeout(gpsFallbackTimer); gpsFallbackTimer = null; } }
+async function permState() { try { return (await navigator.permissions.query({ name: 'geolocation' })).state; } catch (e) { return 'unknown'; } }
+
+// do not let the browser ask again after alt-tab / screen lock: pause when hidden, resume only if already allowed
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) { if (gpsWatch !== null) { resumeGps = true; stopGPS(); } return; }
+  if ($('video').srcObject) $('video').play().catch(() => {});
+  if (resumeGps) { resumeGps = false; if (await permState() === 'granted') startGPS(); else setStatus('GPS oprit. Apasă Start AR pentru a-l relua.'); }
+});
+
+// ---------- start / demo ----------
+$('startBtn').onclick = async () => {
+  if (!IDX) { setStatus('Harta încă se încarcă…'); return; }
+  demo = false; absOK = false;
+  const motion = await enableMotion();   // first: iOS needs this directly inside the tap (user gesture)
+  if (await permState() === 'denied') { setStatus('Locația e blocată pentru pagină — permite-o din iconița 🔒 de lângă adresă.'); return; }
+  await startCamera(); startGPS(); started = true;
+  if (motion) setStatus('Aștept poziția GPS…');
+};
+let drag = null;
+$('canvas').addEventListener('pointerdown', e => { if (demo) drag = [e.clientX, e.clientY]; });
+addEventListener('pointerup', () => drag = null);
+addEventListener('pointermove', e => { if (!demo || !drag) return; ori.a -= (e.clientX - drag[0]) * .25; ori.b = Math.max(5, Math.min(175, ori.b + (e.clientY - drag[1]) * .25)); drag = [e.clientX, e.clientY]; });
+
+// ---------- UI ----------
+for (const [k, label] of Object.entries(GROUPS)) {
+  const c = document.createElement('span'); c.className = 'chip on'; c.textContent = label;
+  c.onclick = () => { show[k] = !show[k]; c.classList.toggle('on', show[k]); rebuild(); }; $('chips').appendChild(c);
+}
+$('setBtn').onclick = () => { const s = $('set'); s.style.display = s.style.display === 'block' ? 'none' : 'block'; };
+$('mapBtn').onclick = () => {
+  const s = $('set'); if (s) s.style.display = 'none';
+  const a = document.createElement('a');
+  a.href = MAP_FILE; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+};
+const fmt = { rng: v => v + ' m', dep: v => '×' + (+v).toFixed(1), wid: v => '×' + (+v).toFixed(1), eye: v => (v / 10).toFixed(1) + ' m', fov: v => v + '°', trim: v => v + '°', thr: v => v + ' m' };
+const KEY = 'arpipes.settings';
+try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in fmt) if (s[k] != null) $(k).value = s[k]; if (s.dep == null || +s.dep <= 4) $('dep').value = 10; } catch (e) { $('dep').value = 10; }
+for (const k in fmt) {
+  const el = $(k), upd = () => { $(k + 'v').textContent = fmt[k](el.value); };
+  el.addEventListener('input', () => { upd(); if (k === 'fov') resize(); if (['rng', 'dep', 'wid'].includes(k)) { rebuild(); ensureTiles(); }
+    try { const s = {}; for (const kk in fmt) s[kk] = $(kk).value; localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} });
+  upd();
+}
+
+// ---------- HUD: nearest pipe ----------
+const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+function hud() {
+  if (!started || !user.has) return;
+  let best = null, bd = 1e9;
+  for (const f of pipes.values()) {
+    if (f.r > 4 || !show[ROLE[f.r].grp]) continue;
+    if (f.bb[0] - 60 > user.x || f.bb[2] + 60 < user.x || f.bb[1] - 60 > user.y || f.bb[3] + 60 < user.y) continue;
+    const c = f.c;
+    for (let i = 0; i < c.length - 2; i += 2) {
+      const ax = c[i] - user.x, ay = c[i + 1] - user.y, dx = c[i + 2] - c[i], dy = c[i + 3] - c[i + 1], l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0, px = ax + t * dx, py = ay + t * dy, d = Math.hypot(px, py);
+      if (d < bd) { bd = d; best = { f, px, py }; }
+    }
+  }
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  const hd = Math.round((Math.atan2(dir.x, -dir.z) / DEG + 360) % 360), pitch = Math.round(Math.asin(Math.max(-1, Math.min(1, dir.y))) / DEG);
+  $('near').textContent = best
+    ? `${ROLE[best.f.r].name} Ø${best.f.dia} mm, ~${best.f.dep} m adânc · ${bd.toFixed(1)} m ${DIRS[Math.round(((Math.atan2(best.px, best.py) / DEG + 360) % 360) / 45) % 8]}`
+    : 'Nicio conductă în apropiere';
+  $('near').title = `direcție ${hd}° · înclinare ${pitch}°`;
+}
+setInterval(hud, 500);
+
+// ---------- loop ----------
+renderer.setAnimationLoop(() => { if (user.has) { updateCamera(); renderer.render(scene, camera); } });
+resize();
+loadIndex().catch(e => setStatus('Nu pot încărca tiles/index.json: ' + e.message + ' — rulează „npm run tiles”.'));
+</script>
+</body>
+</html>

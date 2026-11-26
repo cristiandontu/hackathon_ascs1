@@ -4,7 +4,7 @@
 // Geometry from OpenStreetMap. All attributes are GENERATED.
 import { readFileSync, writeFileSync } from "node:fs";
 
-const CENTER = { lat: 47.0465, lon: 28.8559 }; // campus UTM — blocurile 3, 5, 6
+const CENTER = { lat: 47.062171, lon: 28.868165 }; // campus UTM
 const RADIUS = 2000;
 const IN = "streets-2km.json";
 const OUT = "utm-sewer-2km.geojson";

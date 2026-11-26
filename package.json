@@ -1,0 +1,18 @@
+{
+  "name": "hackathon-ascs1-ar-pipes",
+  "version": "2.0.0",
+  "description": "Web AR overlay of synthetic city sewer pipes (Chișinău, 10 km around Tekwill).",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "cert": "node scripts/gen-cert.js",
+    "tiles": "python3 scripts/make-ar-tiles.py pipes_map/utm-sewer-911-10km-v4.html pipes_map/tiles"
+  },
+  "dependencies": {
+    "selfsigned": "^5.5.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

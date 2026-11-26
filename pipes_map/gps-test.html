@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GPS Test</title></head><body style="font-family:system-ui;padding:16px">
+<h2>GPS / Sensors Test</h2>
+<button id="g">Get GPS (high accuracy)</button>
+<button id="g2">Get GPS (low accuracy)</button>
+<button id="m">Request motion permission</button>
+<button id="c">Start camera</button>
+<pre id="out" style="white-space:pre-wrap;background:#eee;padding:10px;border-radius:8px"></pre>
+<script>
+const out = document.getElementById('out');
+function log(m){ out.textContent += m + "\n"; console.log(m); }
+document.getElementById('g').onclick = () => {
+  log('requesting high-acc GPS...');
+  navigator.geolocation.getCurrentPosition(
+    p => log('OK high: ' + p.coords.latitude.toFixed(6) + ', ' + p.coords.longitude.toFixed(6) + ' acc=' + Math.round(p.coords.accuracy)),
+    e => log('ERR high: code=' + e.code + ' msg=' + e.message),
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+  );
+};
+document.getElementById('g2').onclick = () => {
+  log('requesting low-acc GPS...');
+  navigator.geolocation.getCurrentPosition(
+    p => log('OK low: ' + p.coords.latitude.toFixed(6) + ', ' + p.coords.longitude.toFixed(6) + ' acc=' + Math.round(p.coords.accuracy)),
+    e => log('ERR low: code=' + e.code + ' msg=' + e.message),
+    { enableHighAccuracy: false, timeout: 15000, maximumAge: 0 }
+  );
+};
+document.getElementById('m').onclick = async () => {
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const r = await DeviceOrientationEvent.requestPermission();
+      log('motion permission: ' + r);
+    } else {
+      log('no requestPermission API (Android/other)');
+    }
+  } catch (e) { log('motion ERR: ' + e.message); }
+};
+document.getElementById('c').onclick = async () => {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    log('camera OK');
+    const v = document.createElement('video'); v.srcObject = s; v.play();
+    document.body.appendChild(v);
+  } catch (e) { log('camera ERR: ' + e.message); }
+};
+log('secure context: ' + (window.isSecureContext ? 'yes' : 'NO'));
+log('geolocation available: ' + ('geolocation' in navigator));
+</script>
+</body></html>
