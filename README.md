@@ -82,6 +82,44 @@ Rebuild the 2D map with `make-services-911.py`, copy the new `utm-sewer-911-10km
 `pipes_map/`, then `npm run tiles` (needs Python 3). Hand-drawn blocks stored in the map file are
 included in the tiles.
 
+## Importing from GIS / CAD formats
+
+The project stores pipes as GeoJSON-friendly coordinates inside a small HTML/JSON file. To bring in
+data from DWG, DXF, SHP, GeoPackage or any other GIS/CAD format, convert it to GeoJSON first, then
+use the included importer.
+
+**Step 1 — convert to GeoJSON** (pick one tool):
+
+- **SHP / GeoPackage / GeoJSON / KML / GML / DXF** → use GDAL:
+  ```bash
+  ogr2ogr -f GeoJSON pipes.geojson input.shp
+  ogr2ogr -f GeoJSON pipes.geojson input.gpkg
+  ogr2ogr -f GeoJSON pipes.geojson input.dxf
+  ```
+- **DWG** → first convert to DXF with the free **ODA File Converter**
+  (https://www.opendesign.com/guestfiles/oda_file_converter), then `ogr2ogr` as above.
+- Or use **QGIS** (free): open the file, right-click layer → Export → Save Features As → GeoJSON.
+
+**Step 2 — import into the project:**
+
+```bash
+python3 scripts/import_geojson.py pipes.geojson pipes_map/utm-sewer-911-10km-v4.html \
+    --lat0 47.0635 --lon0 28.8675 --radius 10000
+python3 scripts/make-ar-tiles.py pipes_map/utm-sewer-911-10km-v4.html pipes_map/tiles
+```
+
+Property mapping (GeoJSON feature.properties → pipe):
+
+| Property (tried in order) | Meaning | Default |
+|---------------------------|---------|---------|
+| `role` / `type` / `pipe_type` / `kind` | role index (0 sanitary, 3 storm, 5 service) or keyword | 0 |
+| `depth` / `depth_m` / `depthm` | depth in metres | 1.0 |
+| `diameter` / `diameter_mm` / `dia` / `diam` | diameter in mm | 200 |
+| `name` / `street` / `label` / `id` | label shown in the HUD | "" |
+
+Polygons in the GeoJSON are imported as buildings. After importing, rebuild tiles and restart the
+server (or rebuild the Docker image).
+
 ## Limits
 
 - Coverage: 10 km around Str. Studenților 9/11. Outside it the page says so.
